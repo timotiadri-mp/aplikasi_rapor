@@ -16,7 +16,8 @@ use PhpOffice\PhpSpreadsheet\Style\Border;
 use PhpOffice\PhpSpreadsheet\Style\Fill;
 use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
 
-class NilaiPilihanExport implements Export, WithMultipleSheets
+class 
+ implements Export, WithMultipleSheets
 {
     protected KelasPilihan $kelasPilihan;
     protected Pengaturan $pengaturan;

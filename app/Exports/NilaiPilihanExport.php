@@ -10,19 +10,41 @@ use Maatwebsite\Excel\Concerns\WithMultipleSheets;
 
 class NilaiPilihanExport implements Export, WithMultipleSheets
 {
+    protected KelasPilihan $kelasPilihan;
+    protected Pengaturan $pengaturan;
+    protected Collection $daftarTp;
+    protected Collection $daftarSiswa;
+    protected Collection $nilaiMap;
+
     public function __construct(
-        protected KelasPilihan $kelasPilihan,
-        protected Pengaturan $pengaturan,
-        protected Collection $daftarTp,
-        protected Collection $daftarSiswa,
-        protected Collection $nilaiMap
-    ) {}
+        KelasPilihan $kelasPilihan,
+        Pengaturan $pengaturan,
+        Collection $daftarTp,
+        Collection $daftarSiswa,
+        Collection $nilaiMap
+    ) {
+        $this->kelasPilihan = $kelasPilihan;
+        $this->pengaturan   = $pengaturan;
+        $this->daftarTp     = $daftarTp;
+        $this->daftarSiswa  = $daftarSiswa;
+        $this->nilaiMap     = $nilaiMap;
+    }
 
     public function sheets(): array
     {
         return [
-            new TujuanPembelajaranSheetExport($this->daftarTp),
-            new NilaiSiswaSheetExport($this->daftarTp, $this->daftarSiswa, $this->nilaiMap),
+            new NilaiPilihanSiswaSheet(
+                $this->kelasPilihan,
+                $this->pengaturan,
+                $this->daftarTp,
+                $this->daftarSiswa,
+                $this->nilaiMap
+            ),
+            new NilaiPilihanTpSheet(
+                $this->kelasPilihan,
+                $this->pengaturan,
+                $this->daftarTp
+            ),
         ];
     }
 }
