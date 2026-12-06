@@ -6,6 +6,17 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>@yield('title', 'Dashboard') - E-Rapor SMK</title>
+    @php
+        $logoPath = $sekolah?->logo ?? ($sekolah?->logo_sekolah ?? null);
+        $faviconUrl =
+            $logoPath && is_file(storage_path('app/public/' . $logoPath))
+                ? asset('storage/' . $logoPath) . '?v=' . ($sekolah?->updated_at?->timestamp ?? '1')
+                : asset('favicon.ico');
+    @endphp
+
+    <link rel="icon" href="{{ $faviconUrl }}">
+    <link rel="shortcut icon" href="{{ $faviconUrl }}">
+    <link rel="apple-touch-icon" href="{{ $faviconUrl }}">
     <!-- Favicon / Icon Tab Browser Menggunakan File PNG di Folder Public -->
     <link rel="icon" type="image/png" href="{{ asset('images/logo_smks_wira_harapan.jpg') }}">
     <link rel="apple-touch-icon" href="{{ asset('images/logo_smks_wira_harapan.jpg') }}">
@@ -144,7 +155,7 @@
     <div class="app-wrapper">
         <!-- 1. SIDEBAR (MENU SAMPING) -->
         @include('layouts.partials.sidebar')
-        
+
 
         <!-- 2. AREA KONTEN UTAMA -->
         <div class="content-wrapper">
@@ -171,7 +182,7 @@
     <!-- INTEGRASI SWEETALERT2 -->
     @include('layouts.partials.sweetalert')
     <script>
-        window.konfirmasiLogout = function () {
+        window.konfirmasiLogout = function() {
             const form = document.getElementById('formLogout');
             if (!form) return;
 

@@ -141,7 +141,7 @@ class SiswaController extends Controller
             'nisn'          => ['nullable', 'digits:10', 'unique:siswas,nisn'],
             'nama_lengkap'  => ['required', 'string', 'min:3', 'max:150'],
             'jenis_kelamin' => ['required', Rule::in(['L', 'P'])],
-            'agama' => ['nullable', 'in:Islam,Kristen,Katolik,Hindu,Buddha,Konghucu'],
+            'agama' => ['nullable', 'in:Islam,Protestan,Katolik,Hindu,Buddha,Konghucu'],
             'tanggal_masuk' => ['required', 'date'],
             'pengaturan_id' => ['required', 'exists:pengaturans,pengaturan_id'],
             'status_siswa'  => ['required', Rule::in(['aktif', 'lulus', 'mutasi', 'keluar'])],
@@ -179,7 +179,7 @@ class SiswaController extends Controller
             'tanggal_masuk' => ['required', 'date'],
             'pengaturan_id' => ['required', 'exists:pengaturans,pengaturan_id'],
             'jenis_kelamin' => ['required', Rule::in(['L', 'P'])],
-            'agama' => ['nullable', 'in:Islam,Kristen,Katolik,Hindu,Buddha,Konghucu'],
+            'agama' => ['nullable', 'in:Islam,Protestan,Katolik,Hindu,Buddha,Konghucu'],
             'status_siswa'  => ['required', Rule::in(['aktif', 'lulus', 'mutasi', 'keluar'])],
         ], $this->pesanValidasi());
 

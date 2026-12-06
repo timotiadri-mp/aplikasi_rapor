@@ -434,14 +434,14 @@
                                                 class="text-danger">*</span></label>
                                     </div>
                                 </div>
-                                  <!-- Agama -->
+                                <!-- Agama -->
                                 <div class="col-12 col-md-6">
                                     <div class="form-floating">
                                         <select name="agama" id="agama" class="form-select">
                                             <option value="">-- Pilih Agama --</option>
                                             <option value="Islam">Islam</option>
-                                            <option value="Kristen">Kristen</option>
-                                            <option value="Katolik">Katolik</option>
+                                            <option value="Protestan">Kristen Protestan</option>
+                                            <option value="Katolik">Kristen Katolik</option>
                                             <option value="Hindu">Hindu</option>
                                             <option value="Buddha">Buddha</option>
                                             <option value="Konghucu">Konghucu</option>
@@ -552,6 +552,10 @@
                         <ul class="mb-0 ps-3">
                             <li><strong>Sistem Upsert:</strong> Jika NIS/NISN sudah ada, data diperbarui. Jika belum,
                                 didaftarkan sebagai siswa baru.</li>
+                            <li><strong>Kolom Agama:</strong> Isi atau pilih salah satu dari <code>Islam</code>,
+                                <code>Protestan</code>, <code>Katolik</code>, <code>Hindu</code>, <code>Buddha</code>,
+                                atau <code>Konghucu</code> (opsional).
+                            </li>
                             <li><strong>Tanggal Masuk:</strong> Gunakan format teks <code>YYYY-MM-DD</code> (contoh:
                                 2026-07-15) pada kolom tanggal masuk di Excel.</li>
                         </ul>

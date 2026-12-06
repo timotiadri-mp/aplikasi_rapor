@@ -8,7 +8,7 @@ use Carbon\Carbon;
 use Illuminate\Support\Collection;
 use Maatwebsite\Excel\Concerns\ToCollection;
 use Maatwebsite\Excel\Concerns\WithHeadingRow;
-use PhpOffice\PhpSpreadsheet\Shared\Date; // Tambahkan ini untuk membaca format Date Excel
+use PhpOffice\PhpSpreadsheet\Shared\Date;
 
 class SiswaImport implements ToCollection, WithHeadingRow
 {
@@ -17,11 +17,26 @@ class SiswaImport implements ToCollection, WithHeadingRow
         $pengaturanAktif = Pengaturan::where('is_active', true)->first() ?? Pengaturan::first();
         $pengaturanId = $pengaturanAktif ? $pengaturanAktif->pengaturan_id : null;
 
-        foreach ($rows as $row) {
-            if (empty($row['nama'])) continue;
+        $mapAgama = [
+            'islam'     => 'Islam',
+            'protestan' => 'Protestan',
+            'kristen'   => 'Protestan',
+            'katolik'   => 'Katolik',
+            'katholik'  => 'Katolik',
+            'hindu'     => 'Hindu',
+            'buddha'    => 'Buddha',
+            'budha'     => 'Buddha',
+            'konghucu'  => 'Konghucu',
+            'khonghucu' => 'Konghucu',
+        ];
 
-            $nis  = isset($row['nis']) ? trim($row['nis']) : null;
-            $nisn = isset($row['nisn']) ? trim($row['nisn']) : null;
+        foreach ($rows as $row) {
+            if (empty($row['nama'])) {
+                continue;
+            }
+
+            $nis  = isset($row['nis']) && trim((string) $row['nis']) !== '' ? trim((string) $row['nis']) : null;
+            $nisn = isset($row['nisn']) && trim((string) $row['nisn']) !== '' ? trim((string) $row['nisn']) : null;
 
             $siswa = null;
             if ($nis) {
@@ -31,18 +46,22 @@ class SiswaImport implements ToCollection, WithHeadingRow
                 $siswa = Siswa::where('nisn', $nisn)->first();
             }
 
-            $jk = strtoupper(trim($row['jenis_kelamin'] ?? 'L'));
-            if (!in_array($jk, ['L', 'P'])) $jk = 'L';
+            $jk = strtoupper(trim((string) ($row['jenis_kelamin'] ?? 'L')));
+            if (!in_array($jk, ['L', 'P'])) {
+                $jk = 'L';
+            }
+
+            // Normalisasi kolom agama agar sesuai pilihan di form aplikasi
+            $rawAgama = isset($row['agama']) ? trim((string) $row['agama']) : '';
+            $agama = $rawAgama !== '' ? ($mapAgama[strtolower($rawAgama)] ?? null) : null;
 
             // Logika Format Tanggal Masuk
-            $tanggalMasuk = Carbon::now()->format('Y-m-d'); // Default hari ini jika kosong/gagal
+            $tanggalMasuk = Carbon::now()->format('Y-m-d');
             if (!empty($row['tanggal_masuk'])) {
                 try {
-                    // Cek jika format di Excel adalah format "Date" (angka seri numerik)
                     if (is_numeric($row['tanggal_masuk'])) {
                         $tanggalMasuk = Date::excelToDateTimeObject($row['tanggal_masuk'])->format('Y-m-d');
                     } else {
-                        // Jika diketik manual sebagai Teks "YYYY-MM-DD"
                         $tanggalMasuk = Carbon::parse($row['tanggal_masuk'])->format('Y-m-d');
                     }
                 } catch (\Exception $e) {
@@ -51,23 +70,22 @@ class SiswaImport implements ToCollection, WithHeadingRow
             }
 
             if ($siswa) {
-                // UPDATE (Tumpuk) data jika sudah ada
                 $siswa->update([
-                    'nama_lengkap'  => $row['nama'],
+                    'nama_lengkap'  => trim((string) $row['nama']),
                     'jenis_kelamin' => $jk,
-                    'tanggal_masuk' => $tanggalMasuk, // Ikut di-update
+                    'agama'         => $agama ?? $siswa->agama,
+                    'tanggal_masuk' => $tanggalMasuk,
                 ]);
             } else {
-                // CREATE data baru jika belum ada
                 Siswa::create([
                     'nis'           => $nis,
                     'nisn'          => $nisn,
-                    'nama_lengkap'  => $row['nama'],
+                    'nama_lengkap'  => trim((string) $row['nama']),
                     'jenis_kelamin' => $jk,
-                    'agama' => $row['agama'] ?? null,
-                    'tanggal_masuk' => $tanggalMasuk, // Simpan tanggal dari Excel
+                    'agama'         => $agama,
+                    'tanggal_masuk' => $tanggalMasuk,
                     'pengaturan_id' => $pengaturanId,
-                    'status_siswa'  => 'aktif'
+                    'status_siswa'  => 'aktif',
                 ]);
             }
         }
