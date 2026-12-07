@@ -146,6 +146,15 @@
         a[aria-expanded="true"] .sidebar-chevron {
             transform: rotate(180deg);
         }
+
+        /* Rapikan tampilan pagination Bootstrap 5 di dalam card-footer */
+        .card-footer .pagination {
+            margin-bottom: 0;
+        }
+
+        .card-footer nav p.small.text-muted {
+            display: none;
+        }
     </style>
     @stack('styles')
 </head>
