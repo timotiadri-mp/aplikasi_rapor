@@ -112,6 +112,82 @@
             </div>
         </div>
     </div>
+    <!-- Baris Informasi Jumlah Kelas & Total Siswa per Tingkat -->
+    <div class="row g-3 mb-4">
+        <!-- Tingkat X -->
+        <div class="col-12 col-md-4">
+            <div class="card card-modern p-3 h-100">
+                <div class="d-flex align-items-center justify-content-between gap-3">
+                    <div class="d-flex align-items-center gap-3">
+                        <div class="stat-icon bg-primary bg-opacity-10 text-primary fw-bold">
+                            X
+                        </div>
+                        <div>
+                            <div class="text-muted small">Tingkat Kelas X</div>
+                            <h5 class="fw-bold mb-0 text-dark">
+                                {{ $kelasPerTingkat['X'] ?? 0 }} <span class="fs-6 fw-normal text-muted">Kelas</span>
+                            </h5>
+                        </div>
+                    </div>
+                    <span
+                        class="badge bg-primary-subtle text-primary border border-primary-subtle px-3 py-2 rounded-pill fw-semibold">
+                        <i class="bi bi-people-fill me-1"></i>{{ number_format($siswaPerTingkat['X'] ?? 0, 0, ',', '.') }}
+                        Siswa
+                    </span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Tingkat XI -->
+        <div class="col-12 col-md-4">
+            <div class="card card-modern p-3 h-100">
+                <div class="d-flex align-items-center justify-content-between gap-3">
+                    <div class="d-flex align-items-center gap-3">
+                        <div class="stat-icon bg-success bg-opacity-10 text-success fw-bold">
+                            XI
+                        </div>
+                        <div>
+                            <div class="text-muted small">Tingkat Kelas XI</div>
+                            <h5 class="fw-bold mb-0 text-dark">
+                                {{ $kelasPerTingkat['XI'] ?? 0 }} <span class="fs-6 fw-normal text-muted">Kelas</span>
+                            </h5>
+                        </div>
+                    </div>
+                    <span
+                        class="badge bg-success-subtle text-success border border-success-subtle px-3 py-2 rounded-pill fw-semibold">
+                        <i class="bi bi-people-fill me-1"></i>{{ number_format($siswaPerTingkat['XI'] ?? 0, 0, ',', '.') }}
+                        Siswa
+                    </span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Tingkat XII -->
+        <div class="col-12 col-md-4">
+            <div class="card card-modern p-3 h-100">
+                <div class="d-flex align-items-center justify-content-between gap-3">
+                    <div class="d-flex align-items-center gap-3">
+                        <div class="stat-icon bg-warning bg-opacity-10 text-warning fw-bold">
+                            XII
+                        </div>
+                        <div>
+                            <div class="text-muted small">Tingkat Kelas XII</div>
+                            <h5 class="fw-bold mb-0 text-dark">
+                                {{ $kelasPerTingkat['XII'] ?? 0 }} <span class="fs-6 fw-normal text-muted">Kelas</span>
+                            </h5>
+                        </div>
+                    </div>
+                    <span
+                        class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle px-3 py-2 rounded-pill fw-semibold">
+                        <i
+                            class="bi bi-people-fill me-1"></i>{{ number_format($siswaPerTingkat['XII'] ?? 0, 0, ',', '.') }}
+                        Siswa
+                    </span>
+                </div>
+            </div>
+        </div>
+    </div>
+
 
     <!-- Baris Grafik Statistik Peserta Didik (Per Jurusan & Per Kelas) -->
     <div class="row g-4 mb-4">
@@ -176,7 +252,8 @@
                         <h6 class="fw-bold mb-0 text-dark">
                             <i class="bi bi-bar-chart-fill text-success me-2"></i>Jumlah Siswa per Kelas
                         </h6>
-                        <small class="text-muted" style="font-size: 0.74rem;">Perbandingan jumlah peserta didik Laki-laki &
+                        <small class="text-muted" style="font-size: 0.74rem;">Perbandingan jumlah peserta didik Laki-laki
+                            &
                             Perempuan per rombel</small>
                     </div>
                     <div class="d-flex flex-wrap gap-2">

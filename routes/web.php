@@ -268,6 +268,53 @@ Route::middleware(['auth', 'role:admin'])->group(function () {
                 'perempuan'    => $k->jumlah_perempuan,
             ];
         })->values();
+        // 7. Hitung Jumlah Kelas per Tingkat (hanya kelas yang memiliki siswa aktif)
+        $kelasPerTingkat = [
+            'X'   => 0,
+            'XI'  => 0,
+            'XII' => 0,
+        ];
+
+        // 7. Hitung Jumlah Kelas & Total Siswa per Tingkat (hanya kelas yang memiliki siswa)
+        $kelasPerTingkat = [
+            'X'   => 0,
+            'XI'  => 0,
+            'XII' => 0,
+        ];
+
+        $siswaPerTingkat = [
+            'X'   => 0,
+            'XI'  => 0,
+            'XII' => 0,
+        ];
+
+        foreach ($daftarKelas as $k) {
+            $jumlahSiswa = (int) ($k->jumlah_siswa ?? 0);
+
+            // Lewati kelas yang tidak memiliki siswa pada periode aktif
+            if ($jumlahSiswa <= 0) {
+                continue;
+            }
+
+            $angkatan = strtoupper(trim((string) ($k->angkatan ?? '')));
+
+            if ($angkatan === '' && !empty($k->nama_kelas)) {
+                if (preg_match('/^(XII|XI|X|12|11|10)\b/i', trim($k->nama_kelas), $match)) {
+                    $angkatan = strtoupper($match[1]);
+                }
+            }
+
+            if (in_array($angkatan, ['X', '10'], true)) {
+                $kelasPerTingkat['X']++;
+                $siswaPerTingkat['X'] += $jumlahSiswa;
+            } elseif (in_array($angkatan, ['XI', '11'], true)) {
+                $kelasPerTingkat['XI']++;
+                $siswaPerTingkat['XI'] += $jumlahSiswa;
+            } elseif (in_array($angkatan, ['XII', '12'], true)) {
+                $kelasPerTingkat['XII']++;
+                $siswaPerTingkat['XII'] += $jumlahSiswa;
+            }
+        }
 
         return view('admin.dashboard', [
             'sekolah'            => Sekolah::with('kepalaSekolah')->first(),
@@ -280,6 +327,8 @@ Route::middleware(['auth', 'role:admin'])->group(function () {
             'semuaJurusan'       => $semuaJurusan,
             'chartJurusan'       => $chartJurusan,
             'chartKelas'         => $chartKelas,
+            'kelasPerTingkat'    => $kelasPerTingkat,
+            'siswaPerTingkat'    => $siswaPerTingkat,
         ]);
     })->name('dashboard');
 
@@ -370,6 +419,4 @@ Route::middleware(['auth', 'role:admin'])->group(function () {
     Route::delete('/dashboard/demo-hapus', function () {
         return back()->with('success', 'Data kelas berhasil dihapus dari sistem!');
     });
-
-    
 });
