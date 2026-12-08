@@ -26,7 +26,7 @@ class KepalaSekolahController extends Controller
             'nama'          => ['required', 'string', 'min:3', 'max:100'],
             'nip'           => ['nullable', 'digits:18', 'unique:kepala_sekolahs,nip'],
             'jenis_kelamin' => ['required', Rule::in(['L', 'P'])],
-            'agama'         => ['required', Rule::in(['Islam', 'Kristen', 'Katolik', 'Hindu', 'Buddha', 'Konghucu'])],
+            'agama'         => ['required', Rule::in(['Islam', 'Protestan', 'Katolik', 'Hindu', 'Buddha', 'Konghucu'])],
             'tanggal_lahir' => ['required', 'date', 'before:today'],
             'email'         => ['required', 'email', 'max:100', 'unique:kepala_sekolahs,email'],
             'no_tlp'        => ['required', 'regex:/^[0-9+\-\s()]+$/', 'min:8', 'max:20'],
@@ -66,7 +66,7 @@ class KepalaSekolahController extends Controller
                 Rule::unique('kepala_sekolahs', 'nip')->ignore($kepsek->kepalasekolah_id, 'kepalasekolah_id')
             ],
             'jenis_kelamin' => ['required', Rule::in(['L', 'P'])],
-            'agama'         => ['required', Rule::in(['Islam', 'Kristen', 'Katolik', 'Hindu', 'Buddha', 'Konghucu'])],
+            'agama'         => ['required', Rule::in(['Islam', 'Protestan', 'Katolik', 'Hindu', 'Buddha', 'Konghucu'])],
             'tanggal_lahir' => ['required', 'date', 'before:today'],
             'email'         => [
                 'required',

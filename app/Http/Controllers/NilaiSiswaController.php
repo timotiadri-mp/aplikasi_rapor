@@ -115,17 +115,23 @@ class NilaiSiswaController extends Controller
                     ->where('kelas_id', $pembelajaran->kelas_id)
                     ->where('pengaturan_id', $pengaturanAktif->pengaturan_id)
                     ->get()
-                    ->filter(function ($ak) use ($agamaMapel) {
-                        if ($ak->siswa === null) {
-                            return false;
-                        }
-                        if (!empty($agamaMapel)) {
-                            return strcasecmp(trim((string) $ak->siswa->agama), trim((string) $agamaMapel)) === 0;
-                        }
-                        return true;
-                    })
+                    ->filter(fn($ak) => $ak->siswa !== null && $this->cocokAgama($ak->siswa->agama, $agamaMapel))
                     ->sortBy(fn($ak) => $ak->siswa->nama_lengkap)
                     ->values();
+                // ->where('kelas_id', $pembelajaran->kelas_id)
+                // ->where('pengaturan_id', $pengaturanAktif->pengaturan_id)
+                // ->get()
+                // ->filter(function ($ak) use ($agamaMapel) {
+                //     if ($ak->siswa === null) {
+                //         return false;
+                //     }
+                //     if (!empty($agamaMapel)) {
+                //         return strcasecmp(trim((string) $ak->siswa->agama), trim((string) $agamaMapel)) === 0;
+                //     }
+                //     return true;
+                // })
+                // ->sortBy(fn($ak) => $ak->siswa->nama_lengkap)
+                // ->values();
             }
         }
 
@@ -259,7 +265,7 @@ class NilaiSiswaController extends Controller
             'validated_at' => null,
             'validated_by' => null,
         ]);
-        
+
         $pengaturanAktif = Pengaturan::where('is_active', true)->first();
         $pembelajaran    = Pembelajaran::find($request->pembelajaran_id);
         if ($pengaturanAktif && $pembelajaran) {
@@ -343,20 +349,27 @@ class NilaiSiswaController extends Controller
             ->get();
 
         $agamaMapel = $pembelajaran->mataPelajaran->agama ?? null;
-
         $daftarSiswa = AnggotaKelas::with('siswa')
             ->where('kelas_id', $pembelajaran->kelas_id)
             ->where('pengaturan_id', $pengaturan->pengaturan_id)
             ->get()
-            ->filter(function ($ak) use ($agamaMapel) {
-                if (!$ak->siswa) return false;
-                if (!empty($agamaMapel)) {
-                    return strcasecmp(trim((string) $ak->siswa->agama), trim((string) $agamaMapel)) === 0;
-                }
-                return true;
-            })
+            ->filter(fn($ak) => $ak->siswa !== null && $this->cocokAgama($ak->siswa->agama, $agamaMapel))
             ->sortBy(fn($ak) => $ak->siswa->nama_lengkap)
             ->values();
+
+        // $daftarSiswa = AnggotaKelas::with('siswa')
+        //     ->where('kelas_id', $pembelajaran->kelas_id)
+        //     ->where('pengaturan_id', $pengaturan->pengaturan_id)
+        //     ->get()
+        //     ->filter(function ($ak) use ($agamaMapel) {
+        //         if (!$ak->siswa) return false;
+        //         if (!empty($agamaMapel)) {
+        //             return strcasecmp(trim((string) $ak->siswa->agama), trim((string) $agamaMapel)) === 0;
+        //         }
+        //         return true;
+        //     })
+        //     ->sortBy(fn($ak) => $ak->siswa->nama_lengkap)
+        //     ->values();
 
         $nilaiMap = NilaiSiswa::with('detailTps')
             ->where('pengaturan_id', $pengaturan->pengaturan_id)
@@ -582,5 +595,25 @@ class NilaiSiswaController extends Controller
     {
         $bulat = (int) round($nilai);
         return $intervals->first(fn($i) => $bulat >= $i->nilai_min && $bulat <= $i->nilai_max);
+    }
+
+    private function cocokAgama(?string $agamaSiswa, ?string $agamaMapel): bool
+    {
+        $mapel = trim((string) $agamaMapel);
+        if ($mapel === '') {
+            return true;
+        }
+
+        $siswa = trim((string) $agamaSiswa);
+        if ($siswa === '') {
+            return false;
+        }
+
+        $kelompokKristen = ['kristen', 'protestan'];
+        if (in_array(strtolower($mapel), $kelompokKristen, true) && in_array(strtolower($siswa), $kelompokKristen, true)) {
+            return true;
+        }
+
+        return strcasecmp($siswa, $mapel) === 0;
     }
 }

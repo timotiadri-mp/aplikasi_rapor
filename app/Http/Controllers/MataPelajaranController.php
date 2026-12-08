@@ -27,18 +27,18 @@ class MataPelajaranController extends Controller
         if ($search) {
             $query->where(function ($q) use ($search) {
                 $q->where('kode_mapel', 'like', "%{$search}%")
-                  ->orWhere('nama_mapel', 'like', "%{$search}%");
+                    ->orWhere('nama_mapel', 'like', "%{$search}%");
             });
         }
 
-        if ($kelompok && in_array($kelompok, ['Umum', 'Kejuruan', 'Muatan Lokal', 'Pilihan','Seni Budaya'])) {
+        if ($kelompok && in_array($kelompok, ['Umum', 'Kejuruan', 'Muatan Lokal', 'Pilihan', 'Seni Budaya'])) {
             $query->where('kelompok', $kelompok);
         }
 
         $mapels = $query->orderBy($sortBy, $sortDir)
-                        ->orderBy('nama_mapel', 'asc')
-                        ->paginate($perPage)
-                        ->withQueryString();
+            ->orderBy('nama_mapel', 'asc')
+            ->paginate($perPage)
+            ->withQueryString();
 
         $statistik = [
             'total'    => MataPelajaran::count(),
@@ -48,7 +48,13 @@ class MataPelajaranController extends Controller
         ];
 
         return view('admin.mata_pelajaran.index', compact(
-            'mapels', 'perPage', 'search', 'kelompok', 'sortBy', 'sortDir', 'statistik'
+            'mapels',
+            'perPage',
+            'search',
+            'kelompok',
+            'sortBy',
+            'sortDir',
+            'statistik'
         ));
     }
 
@@ -59,8 +65,8 @@ class MataPelajaranController extends Controller
         $validated = $request->validate([
             'kode_mapel' => ['required', 'string', 'max:20', 'unique:mata_pelajarans,kode_mapel'],
             'nama_mapel' => ['required', 'string', 'min:3', 'max:150'],
-            'agama'      => ['nullable', Rule::in(['Islam', 'Kristen', 'Katolik', 'Hindu', 'Buddha', 'Konghucu'])], 
-            'kelompok'   => ['required', Rule::in(['Umum', 'Kejuruan', 'Muatan Lokal', 'Pilihan','Seni Budaya'])],
+            'agama'      => ['nullable', Rule::in(['Islam', 'Protestan', 'Katolik', 'Hindu', 'Buddha', 'Konghucu'])],
+            'kelompok'   => ['required', Rule::in(['Umum', 'Kejuruan', 'Muatan Lokal', 'Pilihan', 'Seni Budaya'])],
         ], $this->pesanValidasi());
 
         // Pastikan kode mapel selalu huruf kapital
@@ -80,12 +86,14 @@ class MataPelajaranController extends Controller
 
         $validated = $request->validate([
             'kode_mapel' => [
-                'required', 'string', 'max:20',
+                'required',
+                'string',
+                'max:20',
                 Rule::unique('mata_pelajarans', 'kode_mapel')->ignore($mapel->id)
             ],
             'nama_mapel' => ['required', 'string', 'min:3', 'max:150'],
-            'agama'      => ['nullable', Rule::in(['Islam', 'Kristen', 'Katolik', 'Hindu', 'Buddha', 'Konghucu'])],
-            'kelompok'   => ['required', Rule::in(['Umum', 'Kejuruan', 'Muatan Lokal', 'Pilihan','Seni Budaya'])],
+            'agama'      => ['nullable', Rule::in(['Islam', 'Protestan', 'Katolik', 'Hindu', 'Buddha', 'Konghucu'])],
+            'kelompok'   => ['required', Rule::in(['Umum', 'Kejuruan', 'Muatan Lokal', 'Pilihan', 'Seni Budaya'])],
         ], $this->pesanValidasi());
 
         $validated['kode_mapel'] = strtoupper($validated['kode_mapel']);
