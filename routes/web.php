@@ -99,11 +99,12 @@ Route::middleware(['auth', 'role:guru'])
             ->prefix('wali-kelas')
             ->name('wali-kelas.')
             ->group(function () {
+                Route::get('/siswa', [WaliKelasController::class, 'siswaIndex'])->name('siswa.index');
+                Route::put('/siswa/{id}', [WaliKelasController::class, 'siswaUpdate'])->name('siswa.update');
+
                 Route::get('/kehadiran', [KehadiranCatatanController::class, 'index'])->name('kehadiran.index');
                 Route::get('/ekskul', [NilaiEkstrakurikulerController::class, 'index'])->name('ekskul.index');
                 Route::get('/prestasi', [PrestasiController::class, 'index'])->name('prestasi.index');
-                Route::get('/leger', [LegerController::class, 'index'])->name('leger.index');
-                Route::get('/rapor', [RaporController::class, 'index'])->name('rapor');
                 Route::get('/leger', [LegerController::class, 'index'])->name('leger.index');
                 Route::get('/peringkat', [PeringkatController::class, 'index'])->name('peringkat.index');
                 Route::get('/rapor', [RaporController::class, 'index'])->name('rapor');
@@ -268,12 +269,6 @@ Route::middleware(['auth', 'role:admin'])->group(function () {
                 'perempuan'    => $k->jumlah_perempuan,
             ];
         })->values();
-        // 7. Hitung Jumlah Kelas per Tingkat (hanya kelas yang memiliki siswa aktif)
-        $kelasPerTingkat = [
-            'X'   => 0,
-            'XI'  => 0,
-            'XII' => 0,
-        ];
 
         // 7. Hitung Jumlah Kelas & Total Siswa per Tingkat (hanya kelas yang memiliki siswa)
         $kelasPerTingkat = [

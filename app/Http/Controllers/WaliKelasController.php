@@ -2,12 +2,16 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\AnggotaKelas;
 use App\Models\Guru;
 use App\Models\Kelas;
 use App\Models\Pengaturan;
+use App\Models\Siswa;
 use App\Models\WaliKelas;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 
 class WaliKelasController extends Controller
 {
@@ -169,7 +173,7 @@ class WaliKelasController extends Controller
                 $bentrok = WaliKelas::where('pengaturan_id', $pengaturanAktif->pengaturan_id)
                     ->where(function ($q) use ($targetKelasId, $item) {
                         $q->where('kelas_id', $targetKelasId)
-                          ->orWhere('guru_id', $item->guru_id);
+                            ->orWhere('guru_id', $item->guru_id);
                     })
                     ->exists();
 
@@ -198,5 +202,119 @@ class WaliKelasController extends Controller
             DB::rollBack();
             return redirect()->back()->with('error', 'Gagal memproses data wali kelas: ' . $e->getMessage());
         }
+    }
+    // =========================================================================
+    // FITUR KHUSUS WALI KELAS: LIHAT & EDIT DATA SISWA KELAS PERWALIAN
+    // =========================================================================
+
+    private function getWaliKelasAktif()
+    {
+        $pengaturanAktif = Pengaturan::where('is_active', true)->first() ?? Pengaturan::first();
+        if (!$pengaturanAktif) {
+            abort(403, 'Tahun pelajaran aktif belum diatur.');
+        }
+
+        $user = Auth::user();
+        $guru = $user->guru ?? Guru::where('user_id', $user->id)->first();
+        if (!$guru) {
+            abort(403, 'Profil guru tidak ditemukan.');
+        }
+
+        $waliKelas = WaliKelas::with(['kelas.jurusan'])
+            ->where('pengaturan_id', $pengaturanAktif->pengaturan_id)
+            ->where('guru_id', $guru->id)
+            ->first();
+
+        if (!$waliKelas || !$waliKelas->kelas) {
+            abort(403, 'Anda tidak terdaftar sebagai Wali Kelas pada periode aktif.');
+        }
+
+        return [$pengaturanAktif, $waliKelas];
+    }
+
+    public function siswaIndex(Request $request)
+    {
+        [$pengaturanAktif, $waliKelas] = $this->getWaliKelasAktif();
+
+        $siswaIds = AnggotaKelas::where('pengaturan_id', $pengaturanAktif->pengaturan_id)
+            ->where('kelas_id', $waliKelas->kelas_id)
+            ->pluck('siswa_id');
+
+        $query = Siswa::whereIn('id', $siswaIds);
+
+        if ($request->filled('search')) {
+            $keyword = trim($request->search);
+            $query->where(function ($q) use ($keyword) {
+                $q->where('nama_lengkap', 'like', "%{$keyword}%")
+                    ->orWhere('nis', 'like', "%{$keyword}%")
+                    ->orWhere('nisn', 'like', "%{$keyword}%");
+            });
+        }
+
+        if ($request->filled('jenis_kelamin') && in_array($request->jenis_kelamin, ['L', 'P'], true)) {
+            $query->where('jenis_kelamin', $request->jenis_kelamin);
+        }
+
+        $siswas = $query->orderBy('nama_lengkap', 'asc')->get();
+
+        $semuaSiswaKelas = Siswa::whereIn('id', $siswaIds)->get(['id', 'jenis_kelamin']);
+        $totalSiswa     = $semuaSiswaKelas->count();
+        $totalLaki      = $semuaSiswaKelas->where('jenis_kelamin', 'L')->count();
+        $totalPerempuan = $semuaSiswaKelas->where('jenis_kelamin', 'P')->count();
+
+        return view('guru.wali-kelas.siswa.index', [
+            'pengaturanAktif' => $pengaturanAktif,
+            'waliKelas'       => $waliKelas,
+            'kelas'           => $waliKelas->kelas,
+            'siswas'          => $siswas,
+            'totalSiswa'      => $totalSiswa,
+            'totalLaki'       => $totalLaki,
+            'totalPerempuan'  => $totalPerempuan,
+        ]);
+    }
+
+    public function siswaUpdate(Request $request, $id)
+    {
+        [$pengaturanAktif, $waliKelas] = $this->getWaliKelasAktif();
+
+        // Pastikan siswa benar-benar terdaftar di kelas perwalian guru ini
+        $isAnggotaKelas = AnggotaKelas::where('pengaturan_id', $pengaturanAktif->pengaturan_id)
+            ->where('kelas_id', $waliKelas->kelas_id)
+            ->where('siswa_id', $id)
+            ->exists();
+
+        if (!$isAnggotaKelas) {
+            abort(403, 'Anda tidak memiliki akses untuk mengubah data siswa di luar kelas perwalian Anda.');
+        }
+
+        $siswa = Siswa::findOrFail($id);
+
+        $validated = $request->validate([
+            'nis'           => ['required', 'string', 'max:30', 'unique:siswas,nis,' . $siswa->id],
+            'nisn'          => ['nullable', 'string', 'max:20', 'unique:siswas,nisn,' . $siswa->id],
+            'nama_lengkap'  => ['required', 'string', 'max:255'],
+            'jenis_kelamin' => ['required', 'in:L,P'],
+            'agama'         => ['nullable', 'in:Islam,Protestan,Katolik,Hindu,Buddha,Konghucu'],
+            'tempat_lahir'  => ['nullable', 'string', 'max:100'],
+            'tanggal_lahir' => ['nullable', 'date'],
+            'alamat'        => ['nullable', 'string', 'max:500'],
+            'no_hp'         => ['nullable', 'string', 'max:25'],
+            'nama_ayah'     => ['nullable', 'string', 'max:150'],
+            'nama_ibu'      => ['nullable', 'string', 'max:150'],
+        ], [
+            'nis.required'           => 'NIS wajib diisi.',
+            'nis.unique'             => 'NIS sudah digunakan siswa lain.',
+            'nisn.unique'            => 'NISN sudah digunakan siswa lain.',
+            'nama_lengkap.required'  => 'Nama lengkap siswa wajib diisi.',
+            'jenis_kelamin.required' => 'Jenis kelamin wajib dipilih.',
+            'agama.in'               => 'Pilihan agama tidak valid.',
+        ]);
+
+        $kolomTabel = Schema::getColumnListing('siswas');
+        $dataUpdate = array_intersect_key($validated, array_flip($kolomTabel));
+
+        $siswa->update($dataUpdate);
+
+        return back()->with('success', 'Data siswa ' . $siswa->nama_lengkap . ' berhasil diperbarui.');
     }
 }

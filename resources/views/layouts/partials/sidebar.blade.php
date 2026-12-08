@@ -372,6 +372,13 @@
                 <div class="nav-section-title">Wali Kelas ({{ $waliKelasMenu->kelas->nama_kelas ?? '' }})</div>
                 <ul class="nav flex-column sidebar-nav">
                     <li class="nav-item">
+                        <a class="nav-link {{ request()->routeIs('guru.wali-kelas.siswa.*') ? 'active' : '' }}"
+                            href="{{ route('guru.wali-kelas.siswa.index') }}">
+                            <i class="bi bi-people"></i>
+                            <span>Data Siswa Kelas</span>
+                        </a>
+                    </li>
+                    <li class="nav-item">
                         <a href="{{ route('guru.wali-kelas.leger.index') }}"
                             class="nav-link {{ request()->routeIs('guru.wali-kelas.leger.*') || request()->routeIs('leger.*') ? 'active' : '' }}">
                             <i class="bi bi-file-earmark-spreadsheet-fill"></i>
@@ -392,6 +399,7 @@
                             <span>Cetak Rapor Kelas</span>
                         </a>
                     </li>
+
                 </ul>
             @endif
         @endif
