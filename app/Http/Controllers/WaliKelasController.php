@@ -317,4 +317,25 @@ class WaliKelasController extends Controller
 
         return back()->with('success', 'Data siswa ' . $siswa->nama_lengkap . ' berhasil diperbarui.');
     }
+    // Fungsi untuk mengekspor data siswa ke Excel
+    public function siswaExport()
+    {
+        [$pengaturanAktif, $waliKelas] = $this->getWaliKelasAktif();
+
+        $anggota = AnggotaKelas::with('siswa')
+            ->where('pengaturan_id', $pengaturanAktif->pengaturan_id)
+            ->where('kelas_id', $waliKelas->kelas_id)
+            ->get()
+            ->filter(fn($ak) => $ak->siswa !== null)
+            ->sortBy(fn($ak) => $ak->siswa->nama_lengkap)
+            ->values();
+
+        $waliNama = $waliKelas->guru->nama_lengkap ?? '-';
+        $namaFile = 'Data_Siswa_' . \Illuminate\Support\Str::slug($waliKelas->kelas->nama_kelas) . '.xlsx';
+
+        return \Maatwebsite\Excel\Facades\Excel::download(
+            new \App\Exports\AnggotaKelasExport($waliKelas->kelas, $pengaturanAktif, $anggota, $waliNama),
+            $namaFile
+        );
+    }
 }

@@ -305,8 +305,8 @@
                                                     <option value="">-- Pilih Agama --</option>
                                                     <option value="Hindu">Hindu</option>
                                                     <option value="Islam">Islam</option>
-                                                    <option value="Kristen">Kristen</option>
-                                                    <option value="Katolik">Katolik</option>
+                                                    <option value="Protestan">Kristen Protestan</option>
+                                                    <option value="Katolik">Kristen Katolik</option>
                                                     <option value="Buddha">Buddha</option>
                                                     <option value="Konghucu">Konghucu</option>
                                                 </select>

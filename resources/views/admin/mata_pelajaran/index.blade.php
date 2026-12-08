@@ -310,7 +310,7 @@
                                 <select name="agama" id="agama_mapel" class="form-select">
                                     <option value="">Semua Agama (Bukan Mapel Agama)</option>
                                     <option value="Islam">Khusus Agama Islam</option>
-                                    <option value="Kristen">Khusus Agama Kristen</option>
+                                    <option value="Protestan">Khusus Agama Protestan</option>
                                     <option value="Katolik">Khusus Agama Katolik</option>
                                     <option value="Hindu">Khusus Agama Hindu</option>
                                     <option value="Buddha">Khusus Agama Buddha</option>

@@ -6,8 +6,12 @@ use App\Models\Kelas;
 use App\Models\Siswa;
 use App\Models\Pengaturan;
 use App\Models\AnggotaKelas;
+use App\Models\WaliKelas;
+use App\Exports\AnggotaKelasExport;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use Maatwebsite\Excel\Facades\Excel;
 
 class AnggotaKelasController extends Controller
 {
@@ -21,15 +25,13 @@ class AnggotaKelasController extends Controller
 
         // Ambil kelas beserta jumlah anggota di tahun ajaran aktif
         $kelas = Kelas::with('jurusan')
-            ->withCount(['anggota' => function($query) use ($pengaturanAktif) {
+            ->withCount(['anggota' => function ($query) use ($pengaturanAktif) {
                 $query->where('pengaturan_id', $pengaturanAktif->pengaturan_id);
             }])
             ->orderBy('nama_kelas', 'asc')
             ->get();
 
         return view('admin.anggota_kelas.index', compact('kelas', 'pengaturanAktif'));
-
-        
     }
 
     // 2. Kelola anggota di dalam kelas spesifik
@@ -94,7 +96,7 @@ class AnggotaKelasController extends Controller
     {
         $pengaturans = Pengaturan::orderBy('tahun_ajaran', 'desc')->orderBy('semester', 'desc')->get();
         $kelas       = Kelas::orderBy('nama_kelas', 'asc')->get();
-        
+
         return view('admin.anggota_kelas.kenaikan', compact('pengaturans', 'kelas'));
     }
 
@@ -158,10 +160,68 @@ class AnggotaKelasController extends Controller
 
             DB::commit();
             return redirect()->back()->with('success', count($request->siswa_ids) . ' siswa berhasil diproses (' . strtoupper($request->status_aksi) . ').');
-
         } catch (\Exception $e) {
             DB::rollBack();
             return redirect()->back()->with('error', 'Terjadi kesalahan sistem: ' . $e->getMessage());
         }
+    }
+    //8. Update Data Siswa dari Halaman Anggota Kelas
+    public function updateSiswa(Request $request, $id)
+    {
+        $siswa = Siswa::findOrFail($id);
+
+        $validated = $request->validate([
+            'nis'           => ['required', 'string', 'max:30', 'unique:siswas,nis,' . $siswa->id],
+            'nisn'          => ['nullable', 'string', 'max:20', 'unique:siswas,nisn,' . $siswa->id],
+            'nama_lengkap'  => ['required', 'string', 'max:255'],
+            'jenis_kelamin' => ['required', 'in:L,P'],
+            'agama'         => ['nullable', 'in:Islam,Protestan,Katolik,Hindu,Buddha,Konghucu'],
+            'tempat_lahir'  => ['nullable', 'string', 'max:100'],
+            'tanggal_lahir' => ['nullable', 'date'],
+            'alamat'        => ['nullable', 'string', 'max:500'],
+            'no_hp'         => ['nullable', 'string', 'max:25'],
+            'nama_ayah'     => ['nullable', 'string', 'max:150'],
+            'nama_ibu'      => ['nullable', 'string', 'max:150'],
+        ], [
+            'nis.required'           => 'NIS wajib diisi.',
+            'nis.unique'             => 'NIS sudah digunakan siswa lain.',
+            'nisn.unique'            => 'NISN sudah digunakan siswa lain.',
+            'nama_lengkap.required'  => 'Nama lengkap siswa wajib diisi.',
+            'jenis_kelamin.required' => 'Jenis kelamin wajib dipilih.',
+            'agama.in'               => 'Pilihan agama tidak valid.',
+        ]);
+
+        $kolomTabel = Schema::getColumnListing('siswas');
+        $dataUpdate = array_intersect_key($validated, array_flip($kolomTabel));
+
+        $siswa->update($dataUpdate);
+
+        return back()->with('success', 'Data siswa ' . $siswa->nama_lengkap . ' berhasil diperbarui.');
+    }
+    // 9. Export Data Anggota Kelas ke Excel
+    public function exportExcel($kelas_id)
+    {
+        $pengaturanAktif = Pengaturan::where('is_active', true)->firstOrFail();
+        $kelas           = Kelas::with('jurusan')->where('kelas_id', $kelas_id)->firstOrFail();
+
+        $anggotaTerdaftar = AnggotaKelas::with('siswa')
+            ->where('pengaturan_id', $pengaturanAktif->pengaturan_id)
+            ->where('kelas_id', $kelas->kelas_id)
+            ->get()
+            ->filter(fn($ak) => $ak->siswa !== null)
+            ->sortBy(fn($ak) => $ak->siswa->nama_lengkap)
+            ->values();
+
+        $waliKelasNama = WaliKelas::with('guru')
+            ->where('pengaturan_id', $pengaturanAktif->pengaturan_id)
+            ->where('kelas_id', $kelas->kelas_id)
+            ->first()?->guru?->nama_lengkap ?? '-';
+
+        $namaFile = 'Anggota_Kelas_' . Str::slug($kelas->nama_kelas) . '_' . Str::slug($pengaturanAktif->tahun_ajaran) . '.xlsx';
+
+        return Excel::download(
+            new AnggotaKelasExport($kelas, $pengaturanAktif, $anggotaTerdaftar, $waliKelasNama),
+            $namaFile
+        );
     }
 }

@@ -108,6 +108,7 @@ Route::middleware(['auth', 'role:guru'])
                 Route::get('/leger', [LegerController::class, 'index'])->name('leger.index');
                 Route::get('/peringkat', [PeringkatController::class, 'index'])->name('peringkat.index');
                 Route::get('/rapor', [RaporController::class, 'index'])->name('rapor');
+                Route::get('/siswa/export', [WaliKelasController::class, 'siswaExport'])->name('siswa.export');
             });
     });
 
@@ -383,7 +384,9 @@ Route::middleware(['auth', 'role:admin'])->group(function () {
     Route::post('/anggota-kelas/kenaikan/proses', [AnggotaKelasController::class, 'prosesKenaikan'])->name('anggota-kelas.proses');
     Route::get('/anggota-kelas', [AnggotaKelasController::class, 'index'])->name('anggota-kelas.index');
     Route::get('/anggota-kelas/{kelas_id}/manage', [AnggotaKelasController::class, 'manage'])->name('anggota-kelas.manage');
+    Route::get('/anggota-kelas/{kelas_id}/export', [AnggotaKelasController::class, 'exportExcel'])->name('anggota-kelas.export');
     Route::post('/anggota-kelas/{kelas_id}/store', [AnggotaKelasController::class, 'store'])->name('anggota-kelas.store');
+    Route::put('/anggota-kelas/siswa/{id}', [AnggotaKelasController::class, 'updateSiswa'])->name('anggota-kelas.siswa.update');
     Route::delete('/anggota-kelas/{id}', [AnggotaKelasController::class, 'destroy'])->name('anggota-kelas.destroy');
 
     // Konfigurasi Nilai
