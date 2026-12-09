@@ -115,7 +115,12 @@ class NilaiSiswaController extends Controller
                     ->where('kelas_id', $pembelajaran->kelas_id)
                     ->where('pengaturan_id', $pengaturanAktif->pengaturan_id)
                     ->get()
-                    ->filter(fn($ak) => $ak->siswa !== null && $this->cocokAgama($ak->siswa->agama, $agamaMapel))
+                    ->filter(function ($ak) use ($agamaMapel) {
+                        if ($ak->siswa === null || $this->isSiswaKeluar($ak)) {
+                            return false;
+                        }
+                        return $this->cocokAgama($ak->siswa->agama, $agamaMapel);
+                    })
                     ->sortBy(fn($ak) => $ak->siswa->nama_lengkap)
                     ->values();
                 // ->where('kelas_id', $pembelajaran->kelas_id)
@@ -353,7 +358,12 @@ class NilaiSiswaController extends Controller
             ->where('kelas_id', $pembelajaran->kelas_id)
             ->where('pengaturan_id', $pengaturan->pengaturan_id)
             ->get()
-            ->filter(fn($ak) => $ak->siswa !== null && $this->cocokAgama($ak->siswa->agama, $agamaMapel))
+            ->filter(function ($ak) use ($agamaMapel) {
+                if ($ak->siswa === null || $this->isSiswaKeluar($ak)) {
+                    return false;
+                }
+                return $this->cocokAgama($ak->siswa->agama, $agamaMapel);
+            })
             ->sortBy(fn($ak) => $ak->siswa->nama_lengkap)
             ->values();
 
@@ -615,5 +625,12 @@ class NilaiSiswaController extends Controller
         }
 
         return strcasecmp($siswa, $mapel) === 0;
+    }
+    private function isSiswaKeluar($ak): bool
+    {
+        $statusRombel = strtolower(trim((string) ($ak->status_akhir ?? '')));
+        $statusSiswa  = strtolower(trim((string) ($ak->siswa->status_siswa ?? '')));
+
+        return $statusRombel === 'keluar' || $statusSiswa === 'keluar';
     }
 }

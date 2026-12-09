@@ -238,9 +238,23 @@ class WaliKelasController extends Controller
 
         $siswaIds = AnggotaKelas::where('pengaturan_id', $pengaturanAktif->pengaturan_id)
             ->where('kelas_id', $waliKelas->kelas_id)
+            ->where(function ($q) {
+                $q->whereNull('status_akhir')
+                    ->orWhereRaw('LOWER(TRIM(status_akhir)) != ?', ['keluar']);
+            })
             ->pluck('siswa_id');
 
         $query = Siswa::whereIn('id', $siswaIds);
+        $semuaSiswaQuery = Siswa::whereIn('id', $siswaIds);
+
+        if (Schema::hasColumn('siswas', 'status_siswa')) {
+            $filterAktif = function ($q) {
+                $q->whereNull('status_siswa')
+                    ->orWhereRaw('LOWER(TRIM(status_siswa)) != ?', ['keluar']);
+            };
+            $query->where($filterAktif);
+            $semuaSiswaQuery->where($filterAktif);
+        }
 
         if ($request->filled('search')) {
             $keyword = trim($request->search);
@@ -257,10 +271,10 @@ class WaliKelasController extends Controller
 
         $siswas = $query->orderBy('nama_lengkap', 'asc')->get();
 
-        $semuaSiswaKelas = Siswa::whereIn('id', $siswaIds)->get(['id', 'jenis_kelamin']);
-        $totalSiswa     = $semuaSiswaKelas->count();
-        $totalLaki      = $semuaSiswaKelas->where('jenis_kelamin', 'L')->count();
-        $totalPerempuan = $semuaSiswaKelas->where('jenis_kelamin', 'P')->count();
+        $semuaSiswaKelas = $semuaSiswaQuery->get(['id', 'jenis_kelamin']);
+        $totalSiswa      = $semuaSiswaKelas->count();
+        $totalLaki       = $semuaSiswaKelas->where('jenis_kelamin', 'L')->count();
+        $totalPerempuan  = $semuaSiswaKelas->where('jenis_kelamin', 'P')->count();
 
         return view('guru.wali-kelas.siswa.index', [
             'pengaturanAktif' => $pengaturanAktif,
@@ -326,7 +340,15 @@ class WaliKelasController extends Controller
             ->where('pengaturan_id', $pengaturanAktif->pengaturan_id)
             ->where('kelas_id', $waliKelas->kelas_id)
             ->get()
-            ->filter(fn($ak) => $ak->siswa !== null)
+            ->filter(function ($ak) {
+                if ($ak->siswa === null) {
+                    return false;
+                }
+                $statusRombel = strtolower(trim((string) ($ak->status_akhir ?? '')));
+                $statusSiswa  = strtolower(trim((string) ($ak->siswa->status_siswa ?? '')));
+
+                return $statusRombel !== 'keluar' && $statusSiswa !== 'keluar';
+            })
             ->sortBy(fn($ak) => $ak->siswa->nama_lengkap)
             ->values();
 

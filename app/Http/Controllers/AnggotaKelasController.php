@@ -11,6 +11,7 @@ use App\Exports\AnggotaKelasExport;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Illuminate\Support\Facades\Schema;
 use Maatwebsite\Excel\Facades\Excel;
 
 class AnggotaKelasController extends Controller
@@ -23,11 +24,23 @@ class AnggotaKelasController extends Controller
             return redirect()->route('dashboard')->with('error', 'Silakan aktifkan Tahun Pelajaran terlebih dahulu!');
         }
 
+        $hasStatusSiswa = Schema::hasColumn('siswas', 'status');
         // Ambil kelas beserta jumlah anggota di tahun ajaran aktif
         $kelas = Kelas::with('jurusan')
-            ->withCount(['anggota' => function ($query) use ($pengaturanAktif) {
-                $query->where('pengaturan_id', $pengaturanAktif->pengaturan_id);
+            ->withCount(['anggota as anggota_count' => function ($query) use ($pengaturanAktif, $hasStatusSiswa) {
+                $query->where('pengaturan_id', $pengaturanAktif->pengaturan_id)
+                    ->where(function ($q) {
+                        $q->whereNull('status_akhir')
+                            ->orWhereRaw('LOWER(TRIM(status_akhir)) != ?', ['keluar']);
+                    })
+                    ->whereHas('siswa', function ($qs) use ($hasStatusSiswa) {
+                        if ($hasStatusSiswa) {
+                            $qs->whereNull('status_siswa')
+                                ->orWhereRaw('LOWER(TRIM(status_siswa)) != ?', ['keluar']);
+                        }
+                    });
             }])
+            ->orderBy('angkatan', 'asc')
             ->orderBy('nama_kelas', 'asc')
             ->get();
 
@@ -40,11 +53,22 @@ class AnggotaKelasController extends Controller
         $pengaturanAktif = Pengaturan::where('is_active', true)->first();
         $kelas = Kelas::with('jurusan')->findOrFail($kelas_id);
 
-        // Siswa yang SUDAH ada di kelas ini pada TA Aktif
+        /// Siswa yang SUDAH ada di kelas ini pada TA Aktif (kecuali yang berstatus keluar)
         $anggotaTerdaftar = AnggotaKelas::with('siswa')
             ->where('kelas_id', $kelas_id)
             ->where('pengaturan_id', $pengaturanAktif->pengaturan_id)
-            ->get();
+            ->get()
+            ->filter(function ($ak) {
+                if ($ak->siswa === null) {
+                    return false;
+                }
+                $statusRombel = strtolower(trim((string) ($ak->status_akhir ?? '')));
+                $statusSiswa  = strtolower(trim((string) ($ak->siswa->status_siswa ?? '')));
+
+                return $statusRombel !== 'keluar' && $statusSiswa !== 'keluar';
+            })
+            ->sortBy(fn($ak) => $ak->siswa->nama_lengkap)
+            ->values();
 
         // Cari ID siswa yang sudah terdaftar di kelas MANAPUN pada TA Aktif
         $idSiswaSudahDikelas = AnggotaKelas::where('pengaturan_id', $pengaturanAktif->pengaturan_id)->pluck('siswa_id');
@@ -208,7 +232,15 @@ class AnggotaKelasController extends Controller
             ->where('pengaturan_id', $pengaturanAktif->pengaturan_id)
             ->where('kelas_id', $kelas->kelas_id)
             ->get()
-            ->filter(fn($ak) => $ak->siswa !== null)
+            ->filter(function ($ak) {
+                if ($ak->siswa === null) {
+                    return false;
+                }
+                $statusRombel = strtolower(trim((string) ($ak->status_akhir ?? '')));
+                $statusSiswa  = strtolower(trim((string) ($ak->siswa->status_siswa ?? '')));
+
+                return $statusRombel !== 'keluar' && $statusSiswa !== 'keluar';
+            })
             ->sortBy(fn($ak) => $ak->siswa->nama_lengkap)
             ->values();
 
