@@ -9,12 +9,15 @@ return new class extends Migration
     /**
      * Run the migrations.
      */
-    public function up(): void
+   public function up(): void
     {
-        Schema::create('notifikasis', function (Blueprint $table) {
-            $table->id();
-            $table->timestamps();
-        });
+        if (!Schema::hasTable('notifikasis')) {
+            Schema::create('notifikasis', function (Blueprint $table) {
+                $table->id();
+                // ... biarkan isi kolom yang sudah ada di dalamnya ...
+                $table->timestamps();
+            });
+        }
     }
 
     /**

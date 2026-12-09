@@ -3,13 +3,20 @@
 @section('title', 'Manajemen Data Guru')
 
 @section('content')
+    <link href="https://cdn.jsdelivr.net/npm/tom-select@2.3.1/dist/css/tom-select.bootstrap5.min.css" rel="stylesheet">
+    <style>
+        .modal .ts-dropdown {
+            z-index: 1065 !important;
+        }
+    </style>
+
     <!-- Header Halaman -->
     <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center mb-4 gap-3">
         <div>
             <h4 class="fw-bold text-dark mb-1">
                 <i class="bi bi-person-workspace text-primary me-2"></i>Master Data Guru
             </h4>
-            <p class="text-muted small mb-0">Kelola data pendidik, NIP, akun login, kontak, dan status kepegawaian.</p>
+            <p class="text-muted small mb-0">Kelola data pendidik, NIP, akun login, tugas tambahan, kontak, dan status kepegawaian.</p>
         </div>
         <div class="d-flex flex-wrap gap-2">
             <a href="{{ route('guru.export', ['search' => request('search')]) }}"
@@ -111,9 +118,9 @@
                         <option value="Honor" {{ $status == 'Honor' ? 'selected' : '' }}>Honor</option>
                     </select>
 
-                    <div class="input-group input-group-sm" style="width: 270px;">
+                    <div class="input-group input-group-sm" style="width: 280px;">
                         <input type="text" name="search" class="form-control" value="{{ $search }}"
-                            placeholder="Cari NIP, Username, Nama, WA...">
+                            placeholder="Cari NIP, Nama, Tugas Tambahan...">
                         <button class="btn btn-primary" type="submit" title="Cari"><i class="bi bi-search"></i></button>
                         @if ($search || $status)
                             <a href="{{ route('guru.index') }}" class="btn btn-outline-secondary" title="Reset"><i
@@ -157,6 +164,7 @@
                                     @endif
                                 </a>
                             </th>
+                            <th class="py-3">Tugas Tambahan</th>
                             <th class="py-3">L/P</th>
                             <th class="py-3">Kontak (WA & Email)</th>
                             <th class="text-center py-3">
@@ -215,6 +223,25 @@
                                     </div>
                                 </td>
                                 <td>
+                                    @if ($item->tugasTambahans && $item->tugasTambahans->isNotEmpty())
+                                        <div class="d-flex flex-wrap gap-1">
+                                            @foreach ($item->tugasTambahans as $tt)
+                                                <span
+                                                    class="badge bg-indigo-subtle bg-primary-subtle text-primary border border-primary-subtle fw-normal">
+                                                    {{ $tt->nama_tugas }}
+                                                </span>
+                                            @endforeach
+                                        </div>
+                                    @elseif (!empty($item->tugas_tambahan))
+                                        <span
+                                            class="badge bg-primary-subtle text-primary border border-primary-subtle fw-normal">
+                                            {{ $item->tugas_tambahan }}
+                                        </span>
+                                    @else
+                                        <span class="text-muted">-</span>
+                                    @endif
+                                </td>
+                                <td>
                                     @if ($item->jenis_kelamin == 'L')
                                         <span class="badge bg-info-subtle text-info-emphasis px-2">L</span>
                                     @else
@@ -250,8 +277,8 @@
                                             title="Detail Biodata & Riwayat Mengajar">
                                             <i class="bi bi-eye-fill"></i>
                                         </button>
-                                        <button type="button" class="btn btn-light border text-primary"
-                                            onclick='bukaModalEdit(@json($item))' title="Edit Guru">
+                                        <button type="button" class="btn btn-light border text-primary btn-edit-guru"
+                                            data-guru='@json($item)' title="Edit Guru">
                                             <i class="bi bi-pencil-square"></i>
                                         </button>
                                         <form id="form-reset-pwd-{{ $item->id }}"
@@ -283,7 +310,7 @@
                             </tr>
                         @empty
                             <tr>
-                                <td colspan="8" class="text-center py-5 text-muted">
+                                <td colspan="9" class="text-center py-5 text-muted">
                                     <i class="bi bi-person-x fs-1 d-block mb-2 text-secondary opacity-50"></i>
                                     Belum ada data guru. Silakan klik tombol <strong>Tambah Guru</strong>.
                                 </td>
@@ -357,6 +384,23 @@
                                     value="{{ old('nama_lengkap') }}" placeholder="Nama Lengkap & Gelar" maxlength="150"
                                     required>
                                 <label for="nama_lengkap">Nama Lengkap & Gelar <span class="text-danger">*</span></label>
+                            </div>
+                        </div>
+
+                        <!-- Tugas Tambahan (Multi-Select) -->
+                        <div class="col-12">
+                            <div class="bg-white border rounded-3 p-3">
+                                <label for="tugas_tambahan_ids" class="form-label small fw-bold text-dark mb-1">
+                                    <i class="bi bi-briefcase-fill text-primary me-1"></i>Tugas Tambahan (Opsional &mdash; Bisa Lebih dari 1)
+                                </label>
+                                <select name="tugas_tambahan_ids[]" id="tugas_tambahan_ids" class="form-select" multiple>
+                                    @foreach ($daftarTugasTambahan ?? [] as $tt)
+                                        <option value="{{ $tt->id }}">{{ $tt->nama_tugas }}</option>
+                                    @endforeach
+                                </select>
+                                <div class="form-text small">
+                                    Menentukan hak akses modul tambahan (misalnya Wakil Kepala Sekolah). Kelola daftar jabatan di menu <strong>Master Data &rarr; Tugas Tambahan</strong>.
+                                </div>
                             </div>
                         </div>
 
@@ -526,6 +570,10 @@
                                         <div class="fw-semibold text-dark font-monospace" id="detailUsername">-</div>
                                     </div>
                                     <div class="col-12 col-md-6">
+                                        <div class="text-muted">Tugas Tambahan</div>
+                                        <div class="fw-semibold text-primary" id="detailTugasTambahan">-</div>
+                                    </div>
+                                    <div class="col-12 col-md-6">
                                         <div class="text-muted">Jenis Kelamin</div>
                                         <div class="fw-semibold text-dark" id="detailJk">-</div>
                                     </div>
@@ -541,7 +589,7 @@
                                         <div class="text-muted">Alamat Email</div>
                                         <div class="fw-semibold text-dark" id="detailEmail">-</div>
                                     </div>
-                                    <div class="col-12 col-md-6">
+                                    <div class="col-12">
                                         <div class="text-muted">Alamat Lengkap</div>
                                         <div class="fw-semibold text-dark" id="detailAlamat">-</div>
                                     </div>
@@ -584,7 +632,22 @@
 @endsection
 
 @push('scripts')
+    <script src="https://cdn.jsdelivr.net/npm/tom-select@2.3.1/dist/js/tom-select.complete.min.js"></script>
     <script>
+        let tsTugasTambahan = null;
+        const elTugasTambahan = document.getElementById('tugas_tambahan_ids');
+        if (elTugasTambahan) {
+            tsTugasTambahan = new TomSelect('#tugas_tambahan_ids', {
+                plugins: ['remove_button'],
+                create: false,
+                placeholder: 'Cari & pilih tugas tambahan...',
+                sortField: {
+                    field: 'text',
+                    direction: 'asc'
+                }
+            });
+        }
+
         const modalDetailEl = document.getElementById('modalDetailGuru');
         const modalDetail = new bootstrap.Modal(modalDetailEl);
 
@@ -594,6 +657,7 @@
             document.getElementById('detailNamaLengkap').innerText = 'Memuat Data...';
             document.getElementById('detailNip').innerText = 'NIP: -';
             document.getElementById('detailUsername').innerText = '-';
+            document.getElementById('detailTugasTambahan').innerText = '-';
             document.getElementById('detailStatusBadge').innerHTML = '';
             document.getElementById('detailJk').innerText = '-';
             document.getElementById('detailTglLahir').innerText = '-';
@@ -619,9 +683,10 @@
                             .toUpperCase();
                         document.getElementById('detailNamaLengkap').innerText = g.nama_lengkap;
                         document.getElementById('detailNip').innerText = `NIP: ${g.nip ?? '(Kosong)'}`;
-                        document.getElementById('detailUsername').innerText = g.username && g.username !== '-'
-                            ? '@' + g.username
-                            : '-';
+                        document.getElementById('detailUsername').innerText = g.username && g.username !== '-' ?
+                            '@' + g.username :
+                            '-';
+                        document.getElementById('detailTugasTambahan').innerText = g.tugas_tambahan || '-';
                         document.getElementById('detailJk').innerText = g.jenis_kelamin;
                         document.getElementById('detailTglLahir').innerText = g.tanggal_lahir;
                         document.getElementById('detailNoTelp').innerText = g.no_telp;
@@ -696,6 +761,9 @@
             formGuru.action = "{{ route('guru.store') }}";
             document.getElementById('formMethod').value = "POST";
             document.getElementById('judulModalGuru').innerText = "Tambah Data Guru Baru";
+            if (tsTugasTambahan) {
+                tsTugasTambahan.clear(true);
+            }
             modalGuru.show();
         };
 
@@ -717,11 +785,24 @@
                 document.getElementById('tanggal_lahir').value = data.tanggal_lahir.substring(0, 10);
             }
 
+            if (tsTugasTambahan) {
+                tsTugasTambahan.clear(true);
+                const tugasIds = (data.tugas_tambahans || []).map(t => String(t.id));
+                tsTugasTambahan.setValue(tugasIds, true);
+            }
+
             modalGuru.show();
         };
 
-        // Konfirmasi Reset Password Guru ke Default (guru123)
+        // Listener tombol Edit Guru
         document.addEventListener('click', function(e) {
+            const btnEdit = e.target.closest('.btn-edit-guru');
+            if (btnEdit) {
+                const dataGuru = JSON.parse(btnEdit.dataset.guru || '{}');
+                window.bukaModalEdit(dataGuru);
+                return;
+            }
+
             const btn = e.target.closest('.btn-reset-password');
             if (!btn) return;
 

@@ -17,6 +17,15 @@
     $waliKelasMenu = $isGuru ? $authUser->waliKelasAktif() : null;
     $dashboardUrl = $isGuru ? route('guru.dashboard') : url('/dashboard');
 
+    // Data Tugas Tambahan & Hak Akses Modul Khusus Guru (mis. Wakil Kepala Sekolah)
+    $tugasTambahanGuru =
+        $isGuru && method_exists($authUser, 'tugasTambahanAktif') ? $authUser->tugasTambahanAktif() : collect();
+    $modulTugasTambahan =
+        $isGuru && method_exists($authUser, 'modulTugasTambahan') ? $authUser->modulTugasTambahan() : [];
+    $petaModulSidebar = class_exists(\App\Models\TugasTambahan::class)
+        ? \App\Models\TugasTambahan::daftarModulTersedia()
+        : [];
+
     // Deteksi apakah guru login mengampu kegiatan kokurikuler pada TA aktif
     $guruIdSidebar = null;
     if ($isGuru) {
@@ -58,6 +67,7 @@
         'kelas',
         'kelas/*',
         'wali-kelas*',
+        'tugas-tambahan*',
         'siswa*',
         'ekstrakurikuler*',
         'prestasi*',
@@ -67,7 +77,7 @@
         'mapel-angkatan*',
         'pembelajaran*',
         'kelas-pilihan*',
-        'leger/*',
+        'leger*',
     );
 @endphp
 
@@ -170,6 +180,12 @@
                                 <a href="{{ route('wali-kelas.index') }}"
                                     class="nav-link py-2 small {{ request()->is('wali-kelas*') ? 'active' : '' }}">
                                     <i class="bi bi-person-badge me-2"></i> Data Wali Kelas
+                                </a>
+                            </li>
+                            <li class="nav-item">
+                                <a href="{{ Route::has('tugas-tambahan.index') ? route('tugas-tambahan.index') : url('/tugas-tambahan') }}"
+                                    class="nav-link py-2 small {{ request()->is('tugas-tambahan*') ? 'active' : '' }}">
+                                    <i class="bi bi-briefcase me-2"></i> Tugas Tambahan
                                 </a>
                             </li>
                             <li class="nav-item">
@@ -281,15 +297,6 @@
                         <span>Nilai Kokurikuler</span>
                     </a>
                 </li>
-                @if ($hasKokurikulerMenu)
-                    <li class="nav-item">
-                        <a href="{{ $kokurikulerUrl }}"
-                            class="nav-link {{ request()->routeIs('guru.kokurikuler.*') || request()->routeIs('kokurikuler.*') || request()->is('kokurikuler*') ? 'active' : '' }}">
-                            <i class="bi bi-award-fill"></i>
-                            <span>Nilai Kokurikuler</span>
-                        </a>
-                    </li>
-                @endif
                 <li class="nav-item">
                     <a href="{{ route('nilai-pilihan.index') }}"
                         class="nav-link {{ request()->is('nilai-pilihan*') ? 'active' : '' }}">
@@ -375,7 +382,7 @@
                 @if ($hasKokurikulerMenu)
                     <li class="nav-item">
                         <a href="{{ $kokurikulerUrl }}"
-                            class="nav-link {{ request()->routeIs('kokurikuler.*') || request()->is('kokurikuler*') ? 'active' : '' }}">
+                            class="nav-link {{ request()->routeIs('guru.kokurikuler.*') || request()->routeIs('kokurikuler.*') || request()->is('kokurikuler*') ? 'active' : '' }}">
                             <i class="bi bi-award-fill"></i>
                             <span>Nilai Kokurikuler</span>
                         </a>
@@ -415,6 +422,32 @@
                             <span>Cetak Rapor Kelas</span>
                         </a>
                     </li>
+                </ul>
+            @endif
+
+            {{-- Menu Tugas Tambahan (Wakil Kepala Sekolah / Koordinator Bidang) --}}
+            @if (!empty($modulTugasTambahan))
+                <div class="nav-section-title" title="{{ $tugasTambahanGuru->pluck('nama_tugas')->implode(', ') }}">
+                    Tugas Tambahan
+                </div>
+                <ul class="nav flex-column sidebar-nav">
+                    @foreach ($modulTugasTambahan as $kodeMod)
+                        @if (isset($petaModulSidebar[$kodeMod]) && Route::has($petaModulSidebar[$kodeMod]['route']))
+                            @php
+                                $modInfo = $petaModulSidebar[$kodeMod];
+                                $isModActive = collect($modInfo['url_patterns'])->contains(
+                                    fn($pat) => request()->is($pat),
+                                );
+                            @endphp
+                            <li class="nav-item">
+                                <a href="{{ route($modInfo['route']) }}"
+                                    class="nav-link {{ $isModActive ? 'active' : '' }}">
+                                    <i class="bi {{ $modInfo['icon'] }}"></i>
+                                    <span>{{ $modInfo['label'] }}</span>
+                                </a>
+                            </li>
+                        @endif
+                    @endforeach
                 </ul>
             @endif
         @endif
@@ -543,6 +576,12 @@
                                     <a href="{{ route('wali-kelas.index') }}"
                                         class="nav-link py-2 small {{ request()->is('wali-kelas*') ? 'active' : '' }}">
                                         <i class="bi bi-person-badge me-2"></i> Data Wali Kelas
+                                    </a>
+                                </li>
+                                <li class="nav-item">
+                                    <a href="{{ Route::has('tugas-tambahan.index') ? route('tugas-tambahan.index') : url('/tugas-tambahan') }}"
+                                        class="nav-link py-2 small {{ request()->is('tugas-tambahan*') ? 'active' : '' }}">
+                                        <i class="bi bi-briefcase me-2"></i> Tugas Tambahan
                                     </a>
                                 </li>
                                 <li class="nav-item">
@@ -739,7 +778,7 @@
                     @if ($hasKokurikulerMenu)
                         <li class="nav-item">
                             <a href="{{ $kokurikulerUrl }}"
-                                class="nav-link {{ request()->routeIs('kokurikuler.*') || request()->is('kokurikuler*') ? 'active' : '' }}">
+                                class="nav-link {{ request()->routeIs('guru.kokurikuler.*') || request()->routeIs('kokurikuler.*') || request()->is('kokurikuler*') ? 'active' : '' }}">
                                 <i class="bi bi-award-fill"></i>
                                 <span>Nilai Kokurikuler</span>
                             </a>
@@ -779,6 +818,33 @@
                                 <span>Cetak Rapor Kelas</span>
                             </a>
                         </li>
+                    </ul>
+                @endif
+
+                {{-- Menu Tugas Tambahan Mobile --}}
+                @if (!empty($modulTugasTambahan))
+                    <div class="nav-section-title"
+                        title="{{ $tugasTambahanGuru->pluck('nama_tugas')->implode(', ') }}">
+                        Tugas Tambahan
+                    </div>
+                    <ul class="nav flex-column sidebar-nav">
+                        @foreach ($modulTugasTambahan as $kodeMod)
+                            @if (isset($petaModulSidebar[$kodeMod]) && Route::has($petaModulSidebar[$kodeMod]['route']))
+                                @php
+                                    $modInfo = $petaModulSidebar[$kodeMod];
+                                    $isModActive = collect($modInfo['url_patterns'])->contains(
+                                        fn($pat) => request()->is($pat),
+                                    );
+                                @endphp
+                                <li class="nav-item">
+                                    <a href="{{ route($modInfo['route']) }}"
+                                        class="nav-link {{ $isModActive ? 'active' : '' }}">
+                                        <i class="bi {{ $modInfo['icon'] }}"></i>
+                                        <span>{{ $modInfo['label'] }}</span>
+                                    </a>
+                                </li>
+                            @endif
+                        @endforeach
                     </ul>
                 @endif
             @endif

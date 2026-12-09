@@ -65,4 +65,46 @@ class User extends Authenticatable
             ->where('guru_id', $this->guru_id)
             ->first();
     }
+    public function getGuruProfil(): ?Guru
+    {
+        if (!empty($this->guru_id)) {
+            return Guru::with('tugasTambahans')->find($this->guru_id);
+        }
+
+        if (!empty($this->email)) {
+            return Guru::with('tugasTambahans')->where('email', $this->email)->first();
+        }
+
+        return null;
+    }
+
+    public function tugasTambahanAktif()
+    {
+        $guru = $this->getGuruProfil();
+        if (!$guru) {
+            return collect();
+        }
+
+        return $guru->tugasTambahans->where('is_active', true)->values();
+    }
+
+    public function modulTugasTambahan(): array
+    {
+        return $this->tugasTambahanAktif()
+            ->pluck('hak_akses_modul')
+            ->filter()
+            ->flatten()
+            ->unique()
+            ->values()
+            ->toArray();
+    }
+
+    public function punyaAksesModul(string $kodeModul): bool
+    {
+        if ($this->isAdmin()) {
+            return true;
+        }
+
+        return in_array($kodeModul, $this->modulTugasTambahan(), true);
+    }
 }

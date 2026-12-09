@@ -160,9 +160,9 @@ class NilaiEkstrakurikulerController extends Controller
     private function resolveWaliKelasOrAdmin()
     {
         $user = Auth::user();
-        if ($user && $user->isGuru()) {
-            $wali = $user->waliKelasAktif();
-            if (!$wali) {
+        if ($user && $user->isGuru() && !$user->punyaAksesModul('ekstrakurikuler')) {
+            $waliKelas = $user->waliKelasAktif();
+            if (!$waliKelas) {
                 abort(403, 'Akses ditolak. Anda tidak terdaftar sebagai Wali Kelas aktif.');
             }
             return $wali;

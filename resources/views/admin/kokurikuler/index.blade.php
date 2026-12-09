@@ -88,7 +88,7 @@
                             @foreach ($daftarKelas as $kls)
                                 <option value="{{ $kls->kelas_id }}"
                                     {{ ($selectedKelas->kelas_id ?? request('kelas_id')) == $kls->kelas_id ? 'selected' : '' }}>
-                                    [{{ $kls->angkatan }}] {{ $kls->nama_kelas }}
+                                    {{ $kls->nama_kelas }}
                                 </option>
                             @endforeach
                         </select>

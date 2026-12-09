@@ -6,6 +6,7 @@ use App\Exports\GuruExport;
 use App\Exports\TemplateGuruExport;
 use App\Imports\GuruImport;
 use App\Models\Guru;
+use App\Models\TugasTambahan;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -68,15 +69,20 @@ class GuruController extends Controller
         $sortDir = $request->get('sort_dir', 'asc');
 
         $allowedSorts = ['nip', 'nama_lengkap', 'tanggal_lahir', 'status_guru'];
-        if (!in_array($sortBy, $allowedSorts)) $sortBy = 'nama_lengkap';
-        if (!in_array($sortDir, ['asc', 'desc'])) $sortDir = 'asc';
+        if (!in_array($sortBy, $allowedSorts)) {
+            $sortBy = 'nama_lengkap';
+        }
+        if (!in_array($sortDir, ['asc', 'desc'])) {
+            $sortDir = 'asc';
+        }
 
-        $query = Guru::with('user');
+        $query = Guru::with(['user', 'tugasTambahans']);
 
         if ($search) {
             $query->where(function ($q) use ($search) {
                 $q->where('nip', 'like', "%{$search}%")
                     ->orWhere('nama_lengkap', 'like', "%{$search}%")
+                    ->orWhere('tugas_tambahan', 'like', "%{$search}%")
                     ->orWhere('email', 'like', "%{$search}%")
                     ->orWhere('no_telp', 'like', "%{$search}%")
                     ->orWhereHas('user', function ($u) use ($search) {
@@ -84,6 +90,7 @@ class GuruController extends Controller
                     });
             });
         }
+
         if ($status && in_array($status, ['Honor', 'Kontrak', 'Tetap'])) {
             $query->where('status_guru', $status);
         }
@@ -91,6 +98,10 @@ class GuruController extends Controller
         $gurus = $query->orderBy($sortBy, $sortDir)
             ->paginate($perPage)
             ->withQueryString();
+
+        $daftarTugasTambahan = TugasTambahan::where('is_active', true)
+            ->orderBy('nama_tugas', 'asc')
+            ->get();
 
         $statistik = [
             'total'   => Guru::count(),
@@ -101,6 +112,7 @@ class GuruController extends Controller
 
         return view('admin.guru.index', compact(
             'gurus',
+            'daftarTugasTambahan',
             'perPage',
             'search',
             'status',
@@ -115,29 +127,34 @@ class GuruController extends Controller
         $this->sanitizeInput($request);
 
         $validated = $request->validate([
-            'nip'           => ['nullable', 'string', 'max:30', 'unique:gurus,nip'],
-            'nama_lengkap'  => ['required', 'string', 'min:3', 'max:150'],
-            'jenis_kelamin' => ['required', Rule::in(['L', 'P'])],
-            'tanggal_lahir' => ['required', 'date'],
-            'alamat'        => ['nullable', 'string', 'max:500'],
-            'no_telp'       => ['nullable', 'string', 'max:20'],
-            'email'         => ['nullable', 'email', 'max:100', 'unique:gurus,email'],
-            'status_guru'   => ['required', Rule::in(['Honor', 'Kontrak', 'Tetap'])],
+            'nip'                  => ['nullable', 'string', 'max:30', 'unique:gurus,nip'],
+            'nama_lengkap'         => ['required', 'string', 'min:3', 'max:150'],
+            'jenis_kelamin'        => ['required', Rule::in(['L', 'P'])],
+            'tanggal_lahir'        => ['required', 'date'],
+            'alamat'               => ['nullable', 'string', 'max:500'],
+            'no_telp'              => ['nullable', 'string', 'max:20'],
+            'email'                => ['nullable', 'email', 'max:100', 'unique:gurus,email'],
+            'status_guru'          => ['required', Rule::in(['Honor', 'Kontrak', 'Tetap'])],
+            'tugas_tambahan_ids'   => ['nullable', 'array'],
+            'tugas_tambahan_ids.*' => ['exists:tugas_tambahans,id'],
         ], $this->pesanValidasi());
 
         // Ubah string kosong menjadi null agar tidak bentrok unique
         $validated['nip']   = $validated['nip'] ?: null;
         $validated['email'] = $validated['email'] ?: null;
+        unset($validated['tugas_tambahan_ids']);
 
         DB::beginTransaction();
         try {
             $guru = Guru::create($validated);
+            $guru->syncTugasTambahan($request->input('tugas_tambahan_ids', []));
+
             $akun = $this->buatAkunUserUntukGuru($guru);
 
             DB::commit();
 
             $infoAkun = $akun
-                ? " | Akun Login — Username: {$akun['username']} | Password: {$akun['password']}"
+                ? " (Akun Login — Username: {$akun['username']}, Password: {$akun['password']})"
                 : '';
 
             return redirect()->route('guru.index')
@@ -156,22 +173,26 @@ class GuruController extends Controller
         $this->sanitizeInput($request);
 
         $validated = $request->validate([
-            'nip'           => ['nullable', 'string', 'max:30', Rule::unique('gurus', 'nip')->ignore($guru->id)],
-            'nama_lengkap'  => ['required', 'string', 'min:3', 'max:150'],
-            'jenis_kelamin' => ['required', Rule::in(['L', 'P'])],
-            'tanggal_lahir' => ['required', 'date'],
-            'alamat'        => ['nullable', 'string', 'max:500'],
-            'no_telp'       => ['nullable', 'string', 'max:20'],
-            'email'         => ['nullable', 'email', 'max:100', Rule::unique('gurus', 'email')->ignore($guru->id)],
-            'status_guru'   => ['required', Rule::in(['Honor', 'Kontrak', 'Tetap'])],
+            'nip'                  => ['nullable', 'string', 'max:30', Rule::unique('gurus', 'nip')->ignore($guru->id)],
+            'nama_lengkap'         => ['required', 'string', 'min:3', 'max:150'],
+            'jenis_kelamin'        => ['required', Rule::in(['L', 'P'])],
+            'tanggal_lahir'        => ['required', 'date'],
+            'alamat'               => ['nullable', 'string', 'max:500'],
+            'no_telp'              => ['nullable', 'string', 'max:20'],
+            'email'                => ['nullable', 'email', 'max:100', Rule::unique('gurus', 'email')->ignore($guru->id)],
+            'status_guru'          => ['required', Rule::in(['Honor', 'Kontrak', 'Tetap'])],
+            'tugas_tambahan_ids'   => ['nullable', 'array'],
+            'tugas_tambahan_ids.*' => ['exists:tugas_tambahans,id'],
         ], $this->pesanValidasi());
 
         $validated['nip']   = $validated['nip'] ?: null;
         $validated['email'] = $validated['email'] ?: null;
+        unset($validated['tugas_tambahan_ids']);
 
         DB::beginTransaction();
         try {
             $guru->update($validated);
+            $guru->syncTugasTambahan($request->input('tugas_tambahan_ids', []));
 
             $user = User::where('guru_id', $guru->id)->first();
             if ($user) {
@@ -191,7 +212,7 @@ class GuruController extends Controller
             DB::commit();
 
             $infoAkun = $akun
-                ? " | Akun Login dibuat — Username: {$akun['username']} | Password: {$akun['password']}"
+                ? " (Akun Login dibuat — Username: {$akun['username']}, Password: {$akun['password']})"
                 : '';
 
             return redirect()->route('guru.index')
@@ -209,6 +230,7 @@ class GuruController extends Controller
         $nama = $guru->nama_lengkap;
 
         DB::transaction(function () use ($guru) {
+            $guru->tugasTambahans()->detach();
             User::where('guru_id', $guru->id)->delete();
             $guru->delete();
         });
@@ -261,9 +283,11 @@ class GuruController extends Controller
             $counter++;
         }
 
-        // 2. Susun email unik untuk tabel users (kolom email pada users wajib terisi & unik)
-        $emailUser = !empty($guru->email) ? trim($guru->email) : '';
-        if ($emailUser === '' || User::where('email', $emailUser)->exists()) {
+        // 2. Susun email unik untuk tabel users
+        $emailUser     = !empty($guru->email) ? trim($guru->email) : '';
+        $emailTerpakai = $emailUser === '' ? true : User::where('email', $emailUser)->exists();
+
+        if ($emailTerpakai) {
             $baseEmail = $username . '@guru.sekolah.sch.id';
             $emailUser = $baseEmail;
             $eCounter  = 1;
@@ -304,20 +328,21 @@ class GuruController extends Controller
     private function pesanValidasi(): array
     {
         return [
-            'nip.unique'             => 'NIP tersebut sudah terdaftar pada guru lain.',
-            'nama_lengkap.required'  => 'Nama lengkap guru wajib diisi.',
-            'nama_lengkap.min'       => 'Nama lengkap minimal 3 karakter.',
-            'jenis_kelamin.required' => 'Jenis kelamin wajib dipilih.',
-            'tanggal_lahir.required' => 'Tanggal lahir wajib diisi.',
-            'email.email'            => 'Format alamat email tidak valid.',
-            'email.unique'           => 'Email tersebut sudah terdaftar pada guru lain.',
-            'status_guru.required'   => 'Status kepegawaian guru wajib dipilih.',
+            'nip.unique'                  => 'NIP tersebut sudah terdaftar pada guru lain.',
+            'nama_lengkap.required'       => 'Nama lengkap guru wajib diisi.',
+            'nama_lengkap.min'            => 'Nama lengkap minimal 3 karakter.',
+            'jenis_kelamin.required'      => 'Jenis kelamin wajib dipilih.',
+            'tanggal_lahir.required'      => 'Tanggal lahir wajib diisi.',
+            'email.email'                 => 'Format alamat email tidak valid.',
+            'email.unique'                => 'Email tersebut sudah terdaftar pada guru lain.',
+            'status_guru.required'        => 'Status kepegawaian guru wajib dipilih.',
+            'tugas_tambahan_ids.*.exists' => 'Pilihan tugas tambahan tidak valid.',
         ];
     }
 
     public function show($id)
     {
-        $guru = Guru::findOrFail($id);
+        $guru = Guru::with('tugasTambahans')->findOrFail($id);
 
         // Ambil seluruh riwayat mengajar (Mapel, Kelas, & Tahun Pelajaran)
         $riwayatMengajar = $guru->pembelajarans()
@@ -330,21 +355,26 @@ class GuruController extends Controller
             })
             ->values();
 
+        $tugasLabel = $guru->tugasTambahans->isNotEmpty()
+            ? $guru->tugasTambahans->pluck('nama_tugas')->implode(', ')
+            : ($guru->tugas_tambahan ?: '-');
+
         return response()->json([
             'success' => true,
             'guru'    => [
-                'id'            => $guru->id,
-                'nip'           => $guru->nip,
-                'nama_lengkap'  => $guru->nama_lengkap,
-                'username'      => User::where('guru_id', $guru->id)->value('username') ?: '-',
-                'jenis_kelamin' => $guru->jenis_kelamin === 'L' ? 'Laki-laki' : 'Perempuan',
-                'tanggal_lahir' => $guru->tanggal_lahir
+                'id'             => $guru->id,
+                'nip'            => $guru->nip,
+                'nama_lengkap'   => $guru->nama_lengkap,
+                'tugas_tambahan' => $tugasLabel,
+                'username'       => User::where('guru_id', $guru->id)->value('username') ?: '-',
+                'jenis_kelamin'  => $guru->jenis_kelamin === 'L' ? 'Laki-laki' : 'Perempuan',
+                'tanggal_lahir'  => $guru->tanggal_lahir
                     ? $guru->tanggal_lahir->translatedFormat('d F Y')
                     : '-',
-                'alamat'        => $guru->alamat ?: '-',
-                'no_telp'       => $guru->no_telp ?: '-',
-                'email'         => $guru->email ?: '-',
-                'status_guru'   => $guru->status_guru,
+                'alamat'         => $guru->alamat ?: '-',
+                'no_telp'        => $guru->no_telp ?: '-',
+                'email'          => $guru->email ?: '-',
+                'status_guru'    => $guru->status_guru,
             ],
             'riwayat' => $riwayatMengajar,
         ]);
@@ -373,11 +403,11 @@ class GuruController extends Controller
         }
 
         // Jika guru belum punya akun di tabel users, buatkan otomatis
-        $akun = $this->buatAkunUserUntukGuru($guru);
+        $akun          = $this->buatAkunUserUntukGuru($guru);
         $guru->load('user');
         $usernameAktif = $akun['username'] ?? ($guru->user->username ?? '-');
 
         return redirect()->route('guru.index')
-            ->with('success', "Akun login untuk {$guru->nama_lengkap} berhasil dibuat! Username: {$usernameAktif} | Password: {$defaultPassword}");
+            ->with('success', "Akun login untuk {$guru->nama_lengkap} berhasil dibuat! Username: {$usernameAktif}, Password: {$defaultPassword}");
     }
 }
