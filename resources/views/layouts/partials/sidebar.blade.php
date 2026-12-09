@@ -39,10 +39,14 @@
             ->exists();
     }
 
-    $kokurikulerUrl = Route::has('kokurikuler.index')
-        ? route('kokurikuler.index')
-        : (Route::has('guru.kokurikuler.index')
+    $kokurikulerUrl = $isGuru
+        ? (Route::has('guru.kokurikuler.index')
             ? route('guru.kokurikuler.index')
+            : (Route::has('kokurikuler.index')
+                ? route('kokurikuler.index')
+                : $dashboardUrl))
+        : (Route::has('kokurikuler.index')
+            ? route('kokurikuler.index')
             : $dashboardUrl);
 
     // Deteksi apakah salah satu halaman Master Data sedang aktif (khusus Admin)
@@ -277,6 +281,15 @@
                         <span>Nilai Kokurikuler</span>
                     </a>
                 </li>
+                @if ($hasKokurikulerMenu)
+                    <li class="nav-item">
+                        <a href="{{ $kokurikulerUrl }}"
+                            class="nav-link {{ request()->routeIs('guru.kokurikuler.*') || request()->routeIs('kokurikuler.*') || request()->is('kokurikuler*') ? 'active' : '' }}">
+                            <i class="bi bi-award-fill"></i>
+                            <span>Nilai Kokurikuler</span>
+                        </a>
+                    </li>
+                @endif
                 <li class="nav-item">
                     <a href="{{ route('nilai-pilihan.index') }}"
                         class="nav-link {{ request()->is('nilai-pilihan*') ? 'active' : '' }}">

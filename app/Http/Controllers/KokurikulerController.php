@@ -13,6 +13,8 @@ use App\Models\Pengaturan;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Maatwebsite\Excel\Facades\Excel;
@@ -24,9 +26,10 @@ class KokurikulerController extends Controller
         $pengaturanAktif = Pengaturan::where('is_active', true)->first();
         $user            = Auth::user();
         $isGuru          = $user && $user->isGuru();
+        $viewName        = $isGuru ? 'guru.kokurikuler.index' : 'admin.kokurikuler.index';
 
         if (!$pengaturanAktif) {
-            return view('admin.kokurikuler.index', [
+            return view($viewName, [
                 'pengaturanAktif'  => null,
                 'daftarKegiatan'   => collect(),
                 'daftarKelas'      => collect(),
@@ -43,22 +46,38 @@ class KokurikulerController extends Controller
             ->orderBy('id', 'asc');
 
         if ($isGuru) {
-            $guruId = $user->guru_id ?? 0;
-            $kegiatanQuery->whereHas('gurus', function ($q) use ($guruId) {
-                $q->where('gurus.id', $guruId);
+            $guruId = $this->resolveGuruId();
+            $kegiatanQuery->where(function ($q) use ($guruId) {
+                $q->where('guru_id', $guruId);
+                if (Schema::hasTable('kokurikuler_guru')) {
+                    $q->orWhereHas('gurus', fn($sub) => $sub->where('gurus.id', $guruId));
+                }
             });
         }
 
         $daftarKegiatan = $kegiatanQuery->get();
 
-        $daftarKelas = Kelas::with('jurusan')
+        // Jika Guru hanya membina 1 kegiatan kokurikuler, pilih otomatis
+        $kokurikulerId = $request->get('kokurikuler_id');
+        if (!$kokurikulerId && $isGuru && $daftarKegiatan->count() === 1) {
+            $kokurikulerId = $daftarKegiatan->first()->id;
+        }
+
+        $kelasQuery = Kelas::with('jurusan')
             ->orderBy('angkatan', 'asc')
-            ->orderBy('nama_kelas', 'asc')
-            ->get();
+            ->orderBy('nama_kelas', 'asc');
 
-        $daftarGuru = Guru::orderBy('nama_lengkap', 'asc')->get();
+        // Batasi daftar kelas untuk Guru sesuai tingkat tema kokurikuler yang dibinanya
+        if ($isGuru) {
+            $tingkatBinaan = $daftarKegiatan->pluck('tingkat')->filter()->unique()->values();
+            if ($tingkatBinaan->isNotEmpty()) {
+                $kelasQuery->whereIn('angkatan', $tingkatBinaan);
+            }
+        }
 
-        $kokurikulerId    = $request->get('kokurikuler_id');
+        $daftarKelas = $kelasQuery->get();
+        $daftarGuru  = $isGuru ? collect() : Guru::orderBy('nama_lengkap', 'asc')->get();
+
         $kelasId          = $request->get('kelas_id');
         $selectedKegiatan = null;
         $selectedKelas    = null;
@@ -71,7 +90,7 @@ class KokurikulerController extends Controller
                 ->find($kokurikulerId);
 
             if ($selectedKegiatan) {
-                $this->resolveGuruId();
+                $this->authorizeGuruKegiatan($selectedKegiatan);
 
                 if ($kelasId) {
                     $candidateKelas = Kelas::with('jurusan')->find($kelasId);
@@ -86,7 +105,15 @@ class KokurikulerController extends Controller
                             ->where('kelas_id', $selectedKelas->kelas_id)
                             ->where('pengaturan_id', $pengaturanAktif->pengaturan_id)
                             ->get()
-                            ->filter(fn($ak) => $ak->siswa !== null)
+                            ->filter(function ($ak) {
+                                if ($ak->siswa === null) {
+                                    return false;
+                                }
+                                $statusRombel = strtolower(trim((string) ($ak->status_akhir ?? '')));
+                                $statusSiswa  = strtolower(trim((string) ($ak->siswa->status_siswa ?? '')));
+
+                                return $statusRombel !== 'keluar' && $statusSiswa !== 'keluar';
+                            })
                             ->sortBy(fn($ak) => $ak->siswa->nama_lengkap)
                             ->values();
 
@@ -98,7 +125,7 @@ class KokurikulerController extends Controller
             }
         }
 
-        return view('admin.kokurikuler.index', compact(
+        return view($viewName, compact(
             'pengaturanAktif',
             'daftarKegiatan',
             'daftarKelas',
@@ -110,7 +137,7 @@ class KokurikulerController extends Controller
         ));
     }
 
-    // Tambah Master Kegiatan / Tema Kokurikuler (Multi Guru Pengampu)
+    // Tambah Master Kegiatan / Tema Kokurikuler (Khusus Admin)
     public function storeKegiatan(Request $request)
     {
         $pengaturanAktif = Pengaturan::where('is_active', true)->firstOrFail();
@@ -153,7 +180,7 @@ class KokurikulerController extends Controller
             ->with('success', 'Kegiatan / Tema Kokurikuler berhasil ditambahkan!');
     }
 
-    // Perbarui Master Kegiatan / Tema Kokurikuler (Multi Guru Pengampu)
+    // Perbarui Master Kegiatan / Tema Kokurikuler (Khusus Admin)
     public function updateKegiatan(Request $request, $id)
     {
         $kegiatan = Kokurikuler::findOrFail($id);
@@ -189,8 +216,7 @@ class KokurikulerController extends Controller
             ->with('success', 'Kegiatan / Tema Kokurikuler berhasil diperbarui!');
     }
 
-    // Hapus Master Kegiatan / Tema Kokurikuler
-    // Hapus Master Kegiatan / Tema Kokurikuler
+    // Hapus Master Kegiatan / Tema Kokurikuler (Khusus Admin)
     public function destroyKegiatan($id)
     {
         $kegiatan = Kokurikuler::findOrFail($id);
@@ -219,7 +245,7 @@ class KokurikulerController extends Controller
             ->findOrFail($request->kokurikuler_id);
         $kelas           = Kelas::findOrFail($request->kelas_id);
 
-        $this->resolveGuruId();
+        $this->authorizeGuruKegiatan($kegiatan);
 
         if (!empty($kegiatan->tingkat) && strcasecmp((string) $kelas->angkatan, (string) $kegiatan->tingkat) !== 0) {
             return redirect()->back()->with(
@@ -259,7 +285,7 @@ class KokurikulerController extends Controller
             }
 
             DB::commit();
-            return redirect()->route('kokurikuler.index', [
+            return $this->redirectKokurikuler([
                 'kokurikuler_id' => $kegiatan->id,
                 'kelas_id'       => $kelas->kelas_id,
             ])->with('success', "Deskripsi kokurikuler untuk {$terisi} siswa berhasil disimpan!");
@@ -282,7 +308,7 @@ class KokurikulerController extends Controller
         $kegiatan = Kokurikuler::findOrFail($request->kokurikuler_id);
         $kelas    = Kelas::findOrFail($request->kelas_id);
 
-        $this->resolveGuruId();
+        $this->authorizeGuruKegiatan($kegiatan);
 
         if (!empty($kegiatan->tingkat) && strcasecmp((string) $kelas->angkatan, (string) $kegiatan->tingkat) !== 0) {
             abort(403, 'Kelas tidak sesuai dengan tingkat kegiatan kokurikuler.');
@@ -317,7 +343,7 @@ class KokurikulerController extends Controller
         $kegiatan = Kokurikuler::findOrFail($request->kokurikuler_id);
         $kelas    = Kelas::findOrFail($request->kelas_id);
 
-        $this->resolveGuruId();
+        $this->authorizeGuruKegiatan($kegiatan);
 
         if (!empty($kegiatan->tingkat) && strcasecmp((string) $kelas->angkatan, (string) $kegiatan->tingkat) !== 0) {
             return redirect()->back()->with('error', 'Kelas yang dipilih tidak sesuai dengan tingkat kegiatan kokurikuler.');
@@ -333,7 +359,7 @@ class KokurikulerController extends Controller
                 $request->file('file_excel')
             );
 
-            return redirect()->route('kokurikuler.index', [
+            return $this->redirectKokurikuler([
                 'kokurikuler_id' => $kegiatan->id,
                 'kelas_id'       => $kelas->kelas_id,
             ])->with('success', 'Deskripsi Nilai Kokurikuler berhasil diimpor dari Excel!');
@@ -345,13 +371,21 @@ class KokurikulerController extends Controller
     private function authorizeGuruKegiatan(Kokurikuler $kegiatan): void
     {
         $user = Auth::user();
-        if ($user && $user->isGuru()) {
-            $terdaftar = $kegiatan->gurus()->where('gurus.id', $user->guru_id ?? 0)->exists();
-            if (!$terdaftar) {
-                abort(403, 'Anda tidak terdaftar sebagai guru pengampu kegiatan kokurikuler ini.');
-            }
+        if (!$user || !$user->isGuru()) {
+            return;
+        }
+
+        $guruId     = $this->resolveGuruId();
+        $cocokUtama = $guruId > 0 && (int) $kegiatan->guru_id === $guruId;
+        $cocokPivot = $guruId > 0
+            && Schema::hasTable('kokurikuler_guru')
+            && $kegiatan->gurus()->where('gurus.id', $guruId)->exists();
+
+        if (!$cocokUtama && !$cocokPivot) {
+            abort(403, 'Anda tidak terdaftar sebagai guru pembina kegiatan kokurikuler ini.');
         }
     }
+
     private function resolveGuruId(): int
     {
         $user = Auth::user();
@@ -368,5 +402,15 @@ class KokurikulerController extends Controller
         }
 
         return 0;
+    }
+
+    private function redirectKokurikuler(array $params = [])
+    {
+        $user      = Auth::user();
+        $routeName = ($user && $user->isGuru() && Route::has('guru.kokurikuler.index'))
+            ? 'guru.kokurikuler.index'
+            : 'kokurikuler.index';
+
+        return redirect()->route($routeName, $params);
     }
 }

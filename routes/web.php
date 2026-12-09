@@ -94,6 +94,12 @@ Route::middleware(['auth', 'role:guru'])
         Route::get('/nilai-pilihan/export', [NilaiPilihanController::class, 'exportExcel'])->name('nilai-pilihan.export');
         Route::post('/nilai-pilihan/import', [NilaiPilihanController::class, 'importExcel'])->name('nilai-pilihan.import');
 
+        // Input Nilai Kokurikuler Guru Pembina
+        Route::get('/kokurikuler', [KokurikulerController::class, 'index'])->name('kokurikuler.index');
+        Route::post('/kokurikuler/nilai', [KokurikulerController::class, 'storeNilai'])->name('kokurikuler.nilai.store');
+        Route::get('/kokurikuler/template', [KokurikulerController::class, 'downloadTemplate'])->name('kokurikuler.template');
+        Route::post('/kokurikuler/import', [KokurikulerController::class, 'importExcel'])->name('kokurikuler.import');
+
         // Menu Khusus Wali Kelas (Dilindungi middleware wali_kelas)
         Route::middleware('wali_kelas')
             ->prefix('wali-kelas')
