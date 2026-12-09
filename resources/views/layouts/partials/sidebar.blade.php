@@ -226,7 +226,8 @@
                     </div>
                 </li>
             </ul>
-            {{-- pisah menu Data Anggota Kelas --}}
+
+            {{-- Menu Data Anggota Kelas --}}
             <div class="nav-section-title">Data Anggota Kelas</div>
             <ul class="nav flex-column sidebar-nav">
                 <li class="nav-item">
@@ -244,7 +245,8 @@
                     </a>
                 </li>
             </ul>
-            {{-- pisah menu Penilaian Guru --}}
+
+            {{-- Menu Penilaian Guru --}}
             <div class="nav-section-title">Penilaian Guru</div>
             <ul class="nav flex-column sidebar-nav">
                 <li class="nav-item">
@@ -367,7 +369,8 @@
                     </li>
                 @endif
             </ul>
-            {{-- //menu wali kelas --}}
+
+            {{-- Menu Wali Kelas --}}
             @if ($waliKelasMenu)
                 <div class="nav-section-title">Wali Kelas ({{ $waliKelasMenu->kelas->nama_kelas ?? '' }})</div>
                 <ul class="nav flex-column sidebar-nav">
@@ -399,7 +402,6 @@
                             <span>Cetak Rapor Kelas</span>
                         </a>
                     </li>
-
                 </ul>
             @endif
         @endif
@@ -454,110 +456,224 @@
     <div class="offcanvas-body p-0 d-flex flex-column justify-content-between">
         <div class="py-2">
             @if ($isAdmin)
+                <!-- ================= MENU ADMIN MOBILE ================= -->
                 <div class="nav-section-title">Menu Utama</div>
                 <ul class="nav flex-column sidebar-nav">
                     <li class="nav-item">
                         <a href="{{ url('/dashboard') }}"
                             class="nav-link {{ request()->is('dashboard*') ? 'active' : '' }}">
-                            <i class="bi bi-grid-1x2-fill"></i> Dashboard
+                            <i class="bi bi-grid-1x2-fill"></i>
+                            <span>Dashboard</span>
                         </a>
                     </li>
+                </ul>
+
+                <div class="nav-section-title">Pengaturan APP & Aktivasi</div>
+                <ul class="nav flex-column sidebar-nav">
                     <li class="nav-item">
                         <a href="{{ url('/pengaturan') }}"
                             class="nav-link {{ request()->is('pengaturan*') ? 'active' : '' }}">
-                            <i class="bi bi-gear-fill"></i> Set Aktif Tahun Pelajaran
+                            <i class="bi bi-gear-fill"></i>
+                            <span>Set Aktif Tahun Pelajaran</span>
                         </a>
                     </li>
                 </ul>
 
-                <div class="nav-section-title">Master Data</div>
+                <div class="nav-section-title">Master Data Akademik</div>
                 <ul class="nav flex-column sidebar-nav">
                     <li class="nav-item">
-                        <a href="{{ url('/sekolah') }}"
-                            class="nav-link {{ request()->is('sekolah*') ? 'active' : '' }}">
-                            <i class="bi bi-building"></i> Identitas Sekolah
+                        <a class="nav-link d-flex justify-content-between align-items-center {{ $isMasterActive ? 'active' : 'collapsed' }}"
+                            data-bs-toggle="collapse" href="#mobileMenuMasterData" role="button"
+                            aria-expanded="{{ $isMasterActive ? 'true' : 'false' }}"
+                            aria-controls="mobileMenuMasterData">
+                            <span>
+                                <i class="bi bi-database-fill me-2"></i>
+                                <span>Master Data</span>
+                            </span>
+                            <i class="bi bi-chevron-down small sidebar-chevron"></i>
+                        </a>
+
+                        <div class="collapse {{ $isMasterActive ? 'show' : '' }}" id="mobileMenuMasterData">
+                            <ul
+                                class="nav flex-column ms-3 ps-2 border-start border-secondary border-opacity-50 mt-1 gap-1">
+                                <li class="nav-item">
+                                    <a href="{{ url('/kepala-sekolah') }}"
+                                        class="nav-link py-2 small {{ request()->is('kepala-sekolah*') ? 'active' : '' }}">
+                                        <i class="bi bi-person-vcard me-2"></i> Kepala Sekolah
+                                    </a>
+                                </li>
+                                <li class="nav-item">
+                                    <a href="{{ url('/sekolah') }}"
+                                        class="nav-link py-2 small {{ request()->is('sekolah*') ? 'active' : '' }}">
+                                        <i class="bi bi-building me-2"></i> Identitas Sekolah
+                                    </a>
+                                </li>
+                                <li class="nav-item">
+                                    <a href="{{ route('guru.index') }}"
+                                        class="nav-link py-2 small {{ request()->is('guru*') ? 'active' : '' }}">
+                                        <i class="bi bi-person-workspace me-2"></i> Data Guru
+                                    </a>
+                                </li>
+                                <li class="nav-item">
+                                    <a href="{{ url('/jurusan') }}"
+                                        class="nav-link py-2 small {{ request()->is('jurusan*') ? 'active' : '' }}">
+                                        <i class="bi bi-diagram-3 me-2"></i> Data Jurusan
+                                    </a>
+                                </li>
+                                <li class="nav-item">
+                                    <a href="{{ url('/kelas') }}"
+                                        class="nav-link py-2 small {{ request()->is('kelas', 'kelas/*') ? 'active' : '' }}">
+                                        <i class="bi bi-door-open me-2"></i> Data Kelas
+                                    </a>
+                                </li>
+                                <li class="nav-item">
+                                    <a href="{{ route('wali-kelas.index') }}"
+                                        class="nav-link py-2 small {{ request()->is('wali-kelas*') ? 'active' : '' }}">
+                                        <i class="bi bi-person-badge me-2"></i> Data Wali Kelas
+                                    </a>
+                                </li>
+                                <li class="nav-item">
+                                    <a href="{{ url('/siswa') }}"
+                                        class="nav-link py-2 small {{ request()->is('siswa*') ? 'active' : '' }}">
+                                        <i class="bi bi-people me-2"></i> Data Siswa
+                                    </a>
+                                </li>
+                                <li class="nav-item">
+                                    <a href="{{ route('ekstrakurikuler.index') }}"
+                                        class="nav-link py-2 small {{ request()->is('ekstrakurikuler*') ? 'active' : '' }}">
+                                        <i class="bi bi-trophy me-2"></i> Ekstrakurikuler
+                                    </a>
+                                </li>
+                                <li class="nav-item">
+                                    <a href="{{ route('prestasi.index') }}"
+                                        class="nav-link py-2 small {{ request()->is('prestasi*') ? 'active' : '' }}">
+                                        <i class="bi bi-award-fill me-2"></i> Data Prestasi
+                                    </a>
+                                </li>
+                                <li class="nav-item">
+                                    <a href="{{ route('siswa.alumni') }}"
+                                        class="nav-link py-2 small {{ request()->routeIs('siswa.alumni') || request()->is('alumni*') ? 'active' : '' }}">
+                                        <i class="bi bi-mortarboard me-2"></i> Data Alumni
+                                    </a>
+                                </li>
+                                <li class="nav-item">
+                                    <a href="{{ url('/anggota-kelas') }}"
+                                        class="nav-link py-2 small {{ request()->is('anggota-kelas*') ? 'active' : '' }}">
+                                        <i class="bi bi-person-lines-fill me-2"></i> Anggota Kelas
+                                    </a>
+                                </li>
+                                <li class="nav-item">
+                                    <a href="{{ url('/mata-pelajaran') }}"
+                                        class="nav-link py-2 small {{ request()->is('mata-pelajaran*') ? 'active' : '' }}">
+                                        <i class="bi bi-book me-2"></i> Mata Pelajaran
+                                    </a>
+                                </li>
+                                <li class="nav-item">
+                                    <a href="{{ url('/mapel-angkatan') }}"
+                                        class="nav-link py-2 small {{ request()->is('mapel-angkatan*') ? 'active' : '' }}">
+                                        <i class="bi bi-layers me-2"></i> Mapel per Tingkat
+                                    </a>
+                                </li>
+                                <li class="nav-item">
+                                    <a href="{{ url('/pembelajaran') }}"
+                                        class="nav-link py-2 small {{ request()->is('pembelajaran*') ? 'active' : '' }}">
+                                        <i class="bi bi-journal-bookmark me-2"></i> Pembelajaran
+                                    </a>
+                                </li>
+                                <li class="nav-item">
+                                    <a href="{{ route('kelas-pilihan.index') }}"
+                                        class="nav-link py-2 small {{ request()->is('kelas-pilihan*') ? 'active' : '' }}">
+                                        <i class="bi bi-collection-fill me-2"></i> Kelas Mapel Pilihan
+                                    </a>
+                                </li>
+                            </ul>
+                        </div>
+                    </li>
+                </ul>
+
+                {{-- Menu Data Anggota Kelas Mobile --}}
+                <div class="nav-section-title">Data Anggota Kelas</div>
+                <ul class="nav flex-column sidebar-nav">
+                    <li class="nav-item">
+                        <a href="{{ url('/anggota-kelas') }}"
+                            class="nav-link {{ request()->is('anggota-kelas') || request()->is('anggota-kelas/*/manage') ? 'active' : '' }}">
+                            <i class="bi bi-person-lines-fill"></i>
+                            <span>Anggota Rombel</span>
                         </a>
                     </li>
                     <li class="nav-item">
-                        <a href="{{ url('/kepala-sekolah') }}"
-                            class="nav-link {{ request()->is('kepala-sekolah*') ? 'active' : '' }}">
-                            <i class="bi bi-person-vcard"></i> Kepala Sekolah
-                        </a>
-                    </li>
-                    <li class="nav-item">
-                        <a href="{{ route('guru.index') }}"
-                            class="nav-link {{ request()->is('guru*') ? 'active' : '' }}">
-                            <i class="bi bi-person-workspace"></i> Data Guru
-                        </a>
-                    </li>
-                    <li class="nav-item">
-                        <a href="{{ url('/jurusan') }}"
-                            class="nav-link {{ request()->is('jurusan*') ? 'active' : '' }}">
-                            <i class="bi bi-diagram-3"></i> Data Jurusan
-                        </a>
-                    </li>
-                    <li class="nav-item">
-                        <a href="{{ url('/kelas') }}"
-                            class="nav-link {{ request()->is('kelas', 'kelas/*') ? 'active' : '' }}">
-                            <i class="bi bi-door-open"></i> Data Kelas
-                        </a>
-                    </li>
-                    <li class="nav-item">
-                        <a href="{{ route('wali-kelas.index') }}"
-                            class="nav-link {{ request()->is('wali-kelas*') ? 'active' : '' }}">
-                            <i class="bi bi-person-badge"></i> Data Wali Kelas
-                        </a>
-                    </li>
-                    <li class="nav-item">
-                        <a href="{{ url('/siswa') }}"
-                            class="nav-link {{ request()->is('siswa*') ? 'active' : '' }}">
-                            <i class="bi bi-people"></i> Data Siswa
-                        </a>
-                    </li>
-                    <li class="nav-item">
-                        <a href="{{ url('/mata-pelajaran') }}"
-                            class="nav-link {{ request()->is('mata-pelajaran*') ? 'active' : '' }}">
-                            <i class="bi bi-book"></i> Mata Pelajaran
-                        </a>
-                    </li>
-                    <li class="nav-item">
-                        <a href="{{ url('/pembelajaran') }}"
-                            class="nav-link {{ request()->is('pembelajaran*') ? 'active' : '' }}">
-                            <i class="bi bi-journal-bookmark"></i> Pembelajaran
-                        </a>
-                    </li>
-                    <li class="nav-item">
-                        <a href="{{ route('kelas-pilihan.index') }}"
-                            class="nav-link {{ request()->is('kelas-pilihan*') ? 'active' : '' }}">
-                            <i class="bi bi-collection-fill"></i> Kelas Mapel Pilihan
+                        <a href="{{ route('anggota-kelas.kenaikan') }}"
+                            class="nav-link {{ request()->is('anggota-kelas/kenaikan*') ? 'active' : '' }}">
+                            <i class="bi bi-arrow-up-right-square"></i>
+                            <span>Kenaikan Kelas</span>
                         </a>
                     </li>
                 </ul>
 
-                <div class="nav-section-title">Penilaian & Rapor</div>
+                {{-- Menu Penilaian Guru Mobile --}}
+                <div class="nav-section-title">Penilaian Guru</div>
                 <ul class="nav flex-column sidebar-nav">
+                    <li class="nav-item">
+                        <a href="{{ route('konfigurasi-nilai.index') }}"
+                            class="nav-link {{ request()->is('konfigurasi-nilai*') ? 'active' : '' }}">
+                            <i class="bi bi-sliders"></i>
+                            <span>Konfigurasi Nilai</span>
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a href="{{ route('tujuan-pembelajaran.index') }}"
+                            class="nav-link {{ request()->is('tujuan-pembelajaran*') ? 'active' : '' }}">
+                            <i class="bi bi-bullseye"></i>
+                            <span>Tujuan Pembelajaran</span>
+                        </a>
+                    </li>
                     <li class="nav-item">
                         <a href="{{ route('nilai-siswa.index') }}"
                             class="nav-link {{ request()->is('nilai-siswa*') ? 'active' : '' }}">
-                            <i class="bi bi-journal-check"></i> Input Nilai Siswa
+                            <i class="bi bi-journal-check"></i>
+                            <span>Input Nilai Siswa</span>
                         </a>
                     </li>
                     <li class="nav-item">
                         <a href="{{ route('kokurikuler.index') }}"
                             class="nav-link {{ request()->is('kokurikuler*') ? 'active' : '' }}">
-                            <i class="bi bi-award-fill"></i> Nilai Kokurikuler
+                            <i class="bi bi-award-fill"></i>
+                            <span>Nilai Kokurikuler</span>
                         </a>
                     </li>
                     <li class="nav-item">
                         <a href="{{ route('nilai-pilihan.index') }}"
                             class="nav-link {{ request()->is('nilai-pilihan*') ? 'active' : '' }}">
-                            <i class="bi bi-journal-bookmark-fill"></i> Nilai Mapel Pilihan
+                            <i class="bi bi-journal-bookmark-fill"></i>
+                            <span>Nilai Mapel Pilihan</span>
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a href="{{ route('kehadiran-catatan.index') }}"
+                            class="nav-link {{ request()->is('kehadiran-catatan*') ? 'active' : '' }}">
+                            <i class="bi bi-calendar-check-fill"></i>
+                            <span>Kehadiran & Catatan</span>
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a href="{{ route('nilai-ekstrakurikuler.index') }}"
+                            class="nav-link {{ request()->is('nilai-ekstrakurikuler*') ? 'active' : '' }}">
+                            <i class="bi bi-trophy-fill"></i>
+                            <span>Nilai Ekstrakurikuler</span>
                         </a>
                     </li>
                     <li class="nav-item">
                         <a href="{{ route('leger.index') }}"
                             class="nav-link {{ request()->is('leger*') ? 'active' : '' }}">
-                            <i class="bi bi-file-earmark-spreadsheet-fill"></i> Leger Siswa
+                            <i class="bi bi-file-earmark-spreadsheet-fill"></i>
+                            <span>Leger Siswa</span>
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a href="{{ route('pengaturan-rapor.index') }}"
+                            class="nav-link {{ request()->routeIs('pengaturan-rapor.*') ? 'active' : '' }}">
+                            <i class="bi bi-sliders2-vertical"></i>
+                            <span>Pengaturan Rapor</span>
                         </a>
                     </li>
                     <li class="nav-item">
@@ -568,25 +684,22 @@
                         </a>
                     </li>
                     <li class="nav-item">
-                        <a href="{{ route('pengaturan-rapor.index') }}"
-                            class="nav-link {{ request()->routeIs('pengaturan-rapor.*') ? 'active' : '' }}">
-                            <i class="bi bi-sliders2-vertical"></i> Pengaturan Rapor
-                        </a>
-                    </li>
-                    <li class="nav-item">
                         <a href="{{ route('rapor.index') }}"
                             class="nav-link {{ request()->routeIs('rapor.*') ? 'active' : '' }}">
-                            <i class="bi bi-printer-fill"></i> Cetak Rapor
+                            <i class="bi bi-printer-fill"></i>
+                            <span>Cetak Rapor</span>
                         </a>
                     </li>
                 </ul>
             @elseif ($isGuru)
+                <!-- ================= MENU GURU & WALI KELAS MOBILE ================= -->
                 <div class="nav-section-title">Menu Utama Guru</div>
                 <ul class="nav flex-column sidebar-nav">
                     <li class="nav-item">
                         <a href="{{ route('guru.dashboard') }}"
                             class="nav-link {{ request()->routeIs('guru.dashboard') ? 'active' : '' }}">
-                            <i class="bi bi-grid-1x2-fill"></i> Dashboard Guru
+                            <i class="bi bi-grid-1x2-fill"></i>
+                            <span>Dashboard Guru</span>
                         </a>
                     </li>
                     <li class="nav-item">
@@ -599,13 +712,15 @@
                     <li class="nav-item">
                         <a href="{{ Route::has('guru.nilai.index') ? route('guru.nilai.index') : route('guru.dashboard') }}"
                             class="nav-link {{ request()->routeIs('guru.nilai.*') ? 'active' : '' }}">
-                            <i class="bi bi-journal-check"></i> Input Nilai Reguler
+                            <i class="bi bi-journal-check"></i>
+                            <span>Input Nilai Reguler</span>
                         </a>
                     </li>
                     <li class="nav-item">
                         <a href="{{ Route::has('guru.nilai-pilihan.index') ? route('guru.nilai-pilihan.index') : route('guru.dashboard') }}"
                             class="nav-link {{ request()->routeIs('guru.nilai-pilihan.*') ? 'active' : '' }}">
-                            <i class="bi bi-collection-fill"></i> Input Nilai Mapel Pilihan
+                            <i class="bi bi-collection-fill"></i>
+                            <span>Input Nilai Mapel Pilihan</span>
                         </a>
                     </li>
                     @if ($hasKokurikulerMenu)
@@ -619,28 +734,15 @@
                     @endif
                 </ul>
 
+                {{-- Menu Wali Kelas Mobile --}}
                 @if ($waliKelasMenu)
                     <div class="nav-section-title">Wali Kelas ({{ $waliKelasMenu->kelas->nama_kelas ?? '' }})</div>
                     <ul class="nav flex-column sidebar-nav">
                         <li class="nav-item">
-                            <a href="{{ Route::has('guru.wali-kelas.kehadiran.index') ? route('guru.wali-kelas.kehadiran.index') : route('guru.dashboard') }}"
-                                class="nav-link {{ request()->routeIs('guru.wali-kelas.kehadiran.*') ? 'active' : '' }}">
-                                <i class="bi bi-calendar-check-fill"></i>
-                                <span>Kehadiran & Catatan</span>
-                            </a>
-                        </li>
-                        <li class="nav-item">
-                            <a href="{{ Route::has('guru.wali-kelas.ekskul.index') ? route('guru.wali-kelas.ekskul.index') : route('guru.dashboard') }}"
-                                class="nav-link {{ request()->routeIs('guru.wali-kelas.ekskul.*') ? 'active' : '' }}">
-                                <i class="bi bi-trophy-fill"></i>
-                                <span>Nilai Ekstrakurikuler</span>
-                            </a>
-                        </li>
-                        <li class="nav-item">
-                            <a href="{{ Route::has('guru.wali-kelas.prestasi.index') ? route('guru.wali-kelas.prestasi.index') : route('guru.dashboard') }}"
-                                class="nav-link {{ request()->routeIs('guru.wali-kelas.prestasi.*') ? 'active' : '' }}">
-                                <i class="bi bi-award-fill"></i>
-                                <span>Data Prestasi</span>
+                            <a class="nav-link {{ request()->routeIs('guru.wali-kelas.siswa.*') ? 'active' : '' }}"
+                                href="{{ route('guru.wali-kelas.siswa.index') }}">
+                                <i class="bi bi-people"></i>
+                                <span>Data Siswa Kelas</span>
                             </a>
                         </li>
                         <li class="nav-item">
@@ -659,7 +761,7 @@
                         </li>
                         <li class="nav-item">
                             <a href="{{ Route::has('guru.wali-kelas.rapor') ? route('guru.wali-kelas.rapor') : route('guru.dashboard') }}"
-                                class="nav-link {{ request()->routeIs('guru.wali-kelas.rapor*') ? 'active' : '' }}">
+                                class="nav-link {{ request()->routeIs('guru.wali-kelas.rapor*') || request()->routeIs('rapor.*') ? 'active' : '' }}">
                                 <i class="bi bi-printer-fill"></i>
                                 <span>Cetak Rapor Kelas</span>
                             </a>
@@ -672,11 +774,16 @@
         <!-- Status TA Aktif di Mobile -->
         <div class="p-3 m-3 rounded-3 border border-secondary border-opacity-25"
             style="background-color: rgba(255,255,255,0.04);">
-            <div class="d-flex align-items-center justify-content-between mb-1">
+            <div class="d-flex align-items-center justify-content-between mb-2">
                 <span class="small text-secondary" style="font-size: 0.72rem;">SEMESTER AKTIF</span>
-                <span class="badge bg-success-subtle text-success rounded-pill px-2">{{ $semesterAktif }}</span>
+                <span class="badge bg-success-subtle text-success rounded-pill px-2">
+                    <i class="bi bi-check-circle-fill me-1"></i>{{ $semesterAktif }}
+                </span>
             </div>
-            <div class="fw-bold text-white small">TA {{ $tahunAktif }}</div>
+            <div class="fw-bold text-white small lh-sm">TA {{ $tahunAktif }}</div>
+            <div class="text-white-50 mt-1 text-truncate" style="font-size: 0.72rem;">
+                <i class="bi bi-file-earmark-check text-info me-1"></i>{{ $jenisRaporAktif }}
+            </div>
         </div>
     </div>
 </div>
