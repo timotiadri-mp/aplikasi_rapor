@@ -80,6 +80,14 @@ class RaporController extends Controller
                     ->groupBy('siswa_id')
                     ->map(fn($items) => $items->count());
 
+                // Hitung juga mapel pilihan lintas kelas (XI/XII) yang sudah tervalidasi
+                $pilihanCountBySiswa = NilaiPilihan::whereHas('kelasPilihan', fn($q) => $q->where('pengaturan_id', $pengaturan->pengaturan_id))
+                    ->where('is_validated', true)
+                    ->whereIn('siswa_id', $siswaIds)
+                    ->get()
+                    ->groupBy('siswa_id')
+                    ->map(fn($items) => $items->count());
+
                 $kehadiranIds = KehadiranCatatan::where('pengaturan_id', $pengaturan->pengaturan_id)
                     ->where('kelas_id', $kelas->kelas_id)
                     ->whereIn('siswa_id', $siswaIds)
@@ -321,12 +329,19 @@ class RaporController extends Controller
             ->get()
             ->keyBy('mata_pelajaran_id');
 
-        // 3. Ambil Nilai Pilihan lintas kelas (umumnya Tingkat XI & XII dari KelasPilihan)
+        // 3. Ambil Nilai Pilihan lintas kelas tervalidasi (selaras dengan Leger)
         $nilaiPilihan = NilaiPilihan::with('kelasPilihan.mataPelajaran')
             ->whereHas('kelasPilihan', fn($q) => $q->where('pengaturan_id', $pengaturanId))
-            ->whereNotNull('nilai_akhir')
+            ->where('is_validated', true)
             ->where('siswa_id', $siswa->id)
             ->get();
+
+        // 3. Ambil Nilai Pilihan lintas kelas (umumnya Tingkat XI & XII dari KelasPilihan)
+        // $nilaiPilihan = NilaiPilihan::with('kelasPilihan.mataPelajaran')
+        //     ->whereHas('kelasPilihan', fn($q) => $q->where('pengaturan_id', $pengaturanId))
+        //     ->whereNotNull('nilai_akhir')
+        //     ->where('siswa_id', $siswa->id)
+        //     ->get();
 
         $namaMapelPilihanLower = $nilaiPilihan
             ->map(fn($n) => mb_strtolower(trim((string) ($n->kelasPilihan?->nama_mapel_pilihan ?? ''))))
