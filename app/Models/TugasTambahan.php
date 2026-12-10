@@ -102,11 +102,18 @@ class TugasTambahan extends Model
                 'url_patterns' => ['kokurikuler', 'kokurikuler/*'],
             ],
             'ekstrakurikuler' => [
-                'label'        => 'Master & Nilai Ekstrakurikuler',
+                'label'        => 'Master Ekstrakurikuler',
                 'kategori'     => 'Kesiswaan',
                 'icon'         => 'bi-trophy',
                 'route'        => 'ekstrakurikuler.index',
-                'url_patterns' => ['ekstrakurikuler', 'ekstrakurikuler/*', 'nilai-ekstrakurikuler', 'nilai-ekstrakurikuler/*'],
+                'url_patterns' => ['ekstrakurikuler', 'ekstrakurikuler/*'],
+            ],
+            'nilai_ekstrakurikuler' => [
+                'label'        => 'Nilai Ekstrakurikuler',
+                'kategori'     => 'Kesiswaan',
+                'icon'         => 'bi-trophy-fill',
+                'route'        => 'nilai-ekstrakurikuler.index',
+                'url_patterns' => ['nilai-ekstrakurikuler', 'nilai-ekstrakurikuler/*'],
             ],
 
             'prestasi_kehadiran' => [

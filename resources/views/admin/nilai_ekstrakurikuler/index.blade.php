@@ -94,8 +94,13 @@
             @if ($daftarEkstra->isEmpty())
                 <div class="alert alert-warning border-0 shadow-sm rounded-3">
                     <i class="bi bi-exclamation-circle-fill me-2"></i>
-                    Master data <strong>Ekstrakurikuler</strong> masih kosong. Silakan tambahkan terlebih dahulu di menu
-                    <a href="{{ route('ekstrakurikuler.index') }}" class="fw-bold">Data Ekstrakurikuler</a>.
+                    Master data <strong>Ekstrakurikuler</strong> masih kosong.
+                    @if (Auth::user()->isAdmin() || Auth::user()->punyaAksesModul('ekstrakurikuler'))
+                        Silakan tambahkan terlebih dahulu di menu
+                        <a href="{{ route('ekstrakurikuler.index') }}" class="fw-bold">Master Ekstrakurikuler</a>.
+                    @else
+                        Silakan hubungi Administrator atau Waka Kesiswaan untuk menambahkan daftar kegiatan ekstrakurikuler.
+                    @endif
                 </div>
             @elseif($daftarSiswa->isEmpty())
                 <div class="alert alert-warning border-0 shadow-sm rounded-3">
