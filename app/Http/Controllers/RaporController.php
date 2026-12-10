@@ -63,7 +63,7 @@ class RaporController extends Controller
                     ->where('kelas_id', $kelas->kelas_id)
                     ->where('pengaturan_id', $pengaturan->pengaturan_id)
                     ->get()
-                    ->filter(fn($ak) => $ak->siswa !== null)
+                    ->filter(fn($ak) => !$this->isSiswaKeluar($ak))
                     ->sortBy(fn($ak) => $ak->siswa->nama_lengkap)
                     ->values();
 
@@ -72,18 +72,29 @@ class RaporController extends Controller
                 $hasilReguler        = NilaiGabunganService::getNilaiRegulerKelas($pengaturan->pengaturan_id, $kelas->kelas_id, $siswaIds);
                 $nilaiRegulerBySiswa = $hasilReguler['nilai_by_siswa'];
 
+                // Hitung juga mapel pilihan lintas kelas (XI/XII) yang sudah memiliki nilai akhir
+                $pilihanCountBySiswa = NilaiPilihan::whereHas('kelasPilihan', fn($q) => $q->where('pengaturan_id', $pengaturan->pengaturan_id))
+                    ->whereNotNull('nilai_akhir')
+                    ->whereIn('siswa_id', $siswaIds)
+                    ->get()
+                    ->groupBy('siswa_id')
+                    ->map(fn($items) => $items->count());
+
                 $kehadiranIds = KehadiranCatatan::where('pengaturan_id', $pengaturan->pengaturan_id)
                     ->where('kelas_id', $kelas->kelas_id)
                     ->whereIn('siswa_id', $siswaIds)
                     ->pluck('siswa_id')
                     ->toArray();
 
-                $daftarSiswa = $anggotaList->map(function ($ak, $idx) use ($nilaiRegulerBySiswa, $kehadiranIds) {
-                    $siswa = $ak->siswa;
+                $daftarSiswa = $anggotaList->map(function ($ak, $idx) use ($nilaiRegulerBySiswa, $pilihanCountBySiswa, $kehadiranIds) {
+                    $siswa       = $ak->siswa;
+                    $jmlReguler  = count($nilaiRegulerBySiswa[$siswa->id] ?? []);
+                    $jmlPilihan  = (int) ($pilihanCountBySiswa[$siswa->id] ?? 0);
+
                     return (object) [
                         'no_absen'      => $idx + 1,
                         'siswa'         => $siswa,
-                        'jumlah_mapel'  => count($nilaiRegulerBySiswa[$siswa->id] ?? []),
+                        'jumlah_mapel'  => $jmlReguler + $jmlPilihan,
                         'ada_kehadiran' => in_array($siswa->id, $kehadiranIds),
                     ];
                 });
@@ -175,7 +186,7 @@ class RaporController extends Controller
             ->where('kelas_id', $kelas->kelas_id)
             ->where('pengaturan_id', $pengaturan->pengaturan_id)
             ->get()
-            ->filter(fn($ak) => $ak->siswa !== null)
+            ->filter(fn($ak) => !$this->isSiswaKeluar($ak))
             ->sortBy(fn($ak) => $ak->siswa->nama_lengkap)
             ->values();
 
@@ -221,7 +232,7 @@ class RaporController extends Controller
             ->where('kelas_id', $kelas->kelas_id)
             ->where('pengaturan_id', $pengaturan->pengaturan_id)
             ->get()
-            ->filter(fn($ak) => $ak->siswa !== null)
+            ->filter(fn($ak) => !$this->isSiswaKeluar($ak))
             ->sortBy(fn($ak) => $ak->siswa->nama_lengkap)
             ->values();
 
@@ -260,7 +271,7 @@ class RaporController extends Controller
     private function resolveWaliKelasOrAdmin()
     {
         $user = Auth::user();
-        if ($user && $user->isGuru()) {
+        if ($user && $user->isGuru() && !(method_exists($user, 'punyaAksesModul') && $user->punyaAksesModul('cetak_rapor'))) {
             $wali = $user->waliKelasAktif();
             if (!$wali) {
                 abort(403, 'Akses ditolak. Anda tidak terdaftar sebagai Wali Kelas aktif.');
@@ -268,6 +279,18 @@ class RaporController extends Controller
             return $wali;
         }
         return null;
+    }
+
+    private function isSiswaKeluar($ak): bool
+    {
+        if (!$ak || !$ak->siswa) {
+            return true;
+        }
+
+        $statusRombel = strtolower(trim((string) ($ak->status_akhir ?? '')));
+        $statusSiswa  = strtolower(trim((string) ($ak->siswa->status_siswa ?? '')));
+
+        return $statusRombel === 'keluar' || $statusSiswa === 'keluar';
     }
 
     private function susunDataRaporSiswa(
@@ -298,10 +321,10 @@ class RaporController extends Controller
             ->get()
             ->keyBy('mata_pelajaran_id');
 
-        // 3. Ambil Nilai Pilihan tervalidasi terlebih dahulu
+        // 3. Ambil Nilai Pilihan lintas kelas (umumnya Tingkat XI & XII dari KelasPilihan)
         $nilaiPilihan = NilaiPilihan::with('kelasPilihan.mataPelajaran')
             ->whereHas('kelasPilihan', fn($q) => $q->where('pengaturan_id', $pengaturanId))
-            ->where('is_validated', true)
+            ->whereNotNull('nilai_akhir')
             ->where('siswa_id', $siswa->id)
             ->get();
 
@@ -312,12 +335,12 @@ class RaporController extends Controller
             ->toArray();
 
         $idMapelPilihan = $nilaiPilihan
-            ->map(fn($n) => $n->kelasPilihan?->mata_pelajaran_id)
+            ->map(fn($n) => $n->kelasPilihan?->mata_pelajaran_id ?? $n->kelasPilihan?->mapel_id ?? $n->kelasPilihan?->mataPelajaran?->id)
             ->filter()
             ->unique()
             ->toArray();
 
-        // Ambil Nilai Reguler Gabungan (otomatis rata-rata jika > 1 guru pengampu)
+        // 4. Ambil Nilai Pembelajaran Kelas (termasuk Mapel Pilihan Tingkat X yang diikuti per rombel)
         $hasilReguler    = NilaiGabunganService::getNilaiRegulerKelas($pengaturanId, $kelasId, [$siswa->id]);
         $nilaiRegulerMap = $hasilReguler['nilai_by_siswa'][$siswa->id] ?? [];
         $mapelMasterMap  = !empty($nilaiRegulerMap)
@@ -330,8 +353,8 @@ class RaporController extends Controller
             $mp = $mapelMasterMap->get($mpId);
             if (!$mp) continue;
 
+            // Lewati hanya jika mapel pilihan ini sudah tercatat dari KelasPilihan lintas rombel (XI/XII)
             if (
-                str_contains(strtolower((string) $mp->kelompok), 'pilihan') ||
                 in_array($mp->id, $idMapelPilihan) ||
                 in_array(mb_strtolower(trim((string) $mp->nama_mapel)), $namaMapelPilihanLower)
             ) {
@@ -342,7 +365,12 @@ class RaporController extends Controller
             if ($cfg && !$cfg->is_active) continue;
 
             if (!empty($mp->agama) && !empty($siswa->agama)) {
-                if (strcasecmp(trim((string) $mp->agama), trim((string) $siswa->agama)) !== 0) {
+                $kelompokKristen = ['kristen', 'protestan'];
+                $agamaMapelLower = strtolower(trim((string) $mp->agama));
+                $agamaSiswaLower = strtolower(trim((string) $siswa->agama));
+                $cocokKristen    = in_array($agamaMapelLower, $kelompokKristen, true) && in_array($agamaSiswaLower, $kelompokKristen, true);
+
+                if (!$cocokKristen && strcasecmp(trim((string) $mp->agama), trim((string) $siswa->agama)) !== 0) {
                     continue;
                 }
             }
@@ -358,11 +386,16 @@ class RaporController extends Controller
         }
 
         foreach ($nilaiPilihan as $n) {
-            $mp = $n->kelasPilihan?->mataPelajaran;
+            $mpId = $n->kelasPilihan?->mata_pelajaran_id
+                ?? $n->kelasPilihan?->mapel_id
+                ?? $n->kelasPilihan?->mataPelajaran?->id;
+
+            $mp = $n->kelasPilihan?->mataPelajaran
+                ?? ($mpId ? MataPelajaran::find($mpId) : null);
+
             if (!$mp) continue;
 
             $cfg = $settingTingkat->get($mp->id);
-            if ($cfg && !$cfg->is_active) continue;
 
             $itemsMapel->push((object) [
                 'mapel'               => $mp,
@@ -395,7 +428,7 @@ class RaporController extends Controller
 
         $nilaiPerKelompok = $itemsMapel->groupBy('label_kelompok');
 
-        // 4. Kokurikuler, Ekstrakurikuler, Prestasi, Kehadiran & Catatan
+        // 5. Kokurikuler, Ekstrakurikuler, Prestasi, Kehadiran & Catatan
         $kokurikuler = NilaiKokurikuler::with('kokurikuler')
             ->where('pengaturan_id', $pengaturanId)
             ->where('siswa_id', $siswa->id)
@@ -416,7 +449,7 @@ class RaporController extends Controller
             ->where('siswa_id', $siswa->id)
             ->first();
 
-        // 5. Wali Kelas & Kepala Sekolah
+        // 6. Wali Kelas & Kepala Sekolah
         $waliKelas = WaliKelas::with('guru')
             ->where('pengaturan_id', $pengaturanId)
             ->where('kelas_id', $kelasId)
