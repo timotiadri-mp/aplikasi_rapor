@@ -56,7 +56,7 @@ class KehadiranCatatanController extends Controller
                     ->where('kelas_id', $selectedKelas->kelas_id)
                     ->where('pengaturan_id', $pengaturanAktif->pengaturan_id)
                     ->get()
-                    ->filter(fn($ak) => $ak->siswa !== null)
+                    ->filter(fn($ak) => !$this->isSiswaKeluar($ak))
                     ->sortBy(fn($ak) => $ak->siswa->nama_lengkap)
                     ->values();
 
@@ -150,8 +150,11 @@ class KehadiranCatatanController extends Controller
             abort(403, 'Anda hanya dapat menyimpan data untuk kelas perwalian Anda.');
         }
 
-        $siswaValidIds = AnggotaKelas::where('pengaturan_id', $pengaturanAktif->pengaturan_id)
+        $siswaValidIds = AnggotaKelas::with('siswa')
+            ->where('pengaturan_id', $pengaturanAktif->pengaturan_id)
             ->where('kelas_id', $request->kelas_id)
+            ->get()
+            ->filter(fn($ak) => !$this->isSiswaKeluar($ak))
             ->pluck('siswa_id')
             ->toArray();
 
@@ -204,13 +207,29 @@ class KehadiranCatatanController extends Controller
     private function resolveWaliKelasOrAdmin()
     {
         $user = Auth::user();
-        if ($user && $user->isGuru() && !$user->punyaAksesModul('prestasi_kehadiran')) {
+        $punyaAksesKehadiran = $user
+            && method_exists($user, 'punyaAksesModul')
+            && ($user->punyaAksesModul('kehadiran_catatan') || $user->punyaAksesModul('prestasi_kehadiran'));
+
+        if ($user && $user->isGuru() && !$punyaAksesKehadiran) {
             $waliKelas = $user->waliKelasAktif();
             if (!$waliKelas) {
                 abort(403, 'Akses ditolak. Anda tidak terdaftar sebagai Wali Kelas aktif.');
             }
-            return $wali;
+            return $waliKelas;
         }
         return null;
+    }
+
+    private function isSiswaKeluar($ak): bool
+    {
+        if (!$ak || !$ak->siswa) {
+            return true;
+        }
+
+        $statusRombel = strtolower(trim((string) ($ak->status_akhir ?? '')));
+        $statusSiswa  = strtolower(trim((string) ($ak->siswa->status_siswa ?? '')));
+
+        return $statusRombel === 'keluar' || $statusSiswa === 'keluar';
     }
 }

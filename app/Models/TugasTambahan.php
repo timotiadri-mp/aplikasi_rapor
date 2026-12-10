@@ -108,13 +108,20 @@ class TugasTambahan extends Model
                 'route'        => 'ekstrakurikuler.index',
                 'url_patterns' => ['ekstrakurikuler', 'ekstrakurikuler/*', 'nilai-ekstrakurikuler', 'nilai-ekstrakurikuler/*'],
             ],
-        
+
             'prestasi_kehadiran' => [
-                'label'        => 'Data Prestasi & Kehadiran Siswa',
+                'label'        => 'Data Prestasi Siswa',
+                'kategori'     => 'Kesiswaan',
+                'icon'         => 'bi-award-fill',
+                'route'        => 'prestasi.index',
+                'url_patterns' => ['prestasi', 'prestasi/*'],
+            ],
+            'kehadiran_catatan' => [
+                'label'        => 'Kehadiran & Catatan Siswa',
                 'kategori'     => 'Kesiswaan',
                 'icon'         => 'bi-calendar-check-fill',
-                'route'        => 'prestasi.index',
-                'url_patterns' => ['prestasi', 'prestasi/*', 'kehadiran-catatan', 'kehadiran-catatan/*'],
+                'route'        => 'kehadiran-catatan.index',
+                'url_patterns' => ['kehadiran-catatan', 'kehadiran-catatan/*'],
             ],
             'leger_peringkat' => [
                 'label'        => 'Leger & Rekap Peringkat Sekolah',
