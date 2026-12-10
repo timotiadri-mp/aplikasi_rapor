@@ -2,7 +2,9 @@
 
 namespace App\Http\Controllers;
 
-use App\Exports\NotifikasiService;
+use App\Services\NotifikasiService;
+
+// use App\Exports\NotifikasiService;
 use App\Exports\NilaiPilihanExport;
 use App\Imports\NilaiPilihanImport;
 use App\Models\AnggotaKelasPilihan;
@@ -196,9 +198,13 @@ class NilaiPilihanController extends Controller
                 'validated_at' => now(),
                 'validated_by' => Auth::id(),
             ]);
-
-            NotifikasiService::kirimValidasiPilihan($pengaturanAktif, $kelasPilihan);
-
+            try {
+                if (class_exists(\App\Services\NotifikasiService::class)) {
+                    NotifikasiService::kirimValidasiPilihan($pengaturanAktif, $kelasPilihan);
+                }
+            } catch (\Throwable $e) {
+                \Illuminate\Support\Facades\Log::warning('Gagal membuat notifikasi validasi mapel pilihan: ' . $e->getMessage());
+            }
             DB::commit();
             return redirect($this->redirectUrl($kelasPilihan->id))
                 ->with('success', 'Nilai Mapel Pilihan berhasil divalidasi dan terkirim ke Wali Kelas sebagai Nilai Akhir!');
@@ -224,7 +230,7 @@ class NilaiPilihanController extends Controller
             'validated_at' => null,
             'validated_by' => null,
         ]);
-        
+
         $pengaturanAktif = Pengaturan::where('is_active', true)->first();
         $kelasPilihan    = KelasPilihan::find($request->kelas_pilihan_id);
         if ($pengaturanAktif && $kelasPilihan) {
