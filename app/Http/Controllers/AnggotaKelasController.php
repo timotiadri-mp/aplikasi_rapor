@@ -48,12 +48,12 @@ class AnggotaKelasController extends Controller
     }
 
     // 2. Kelola anggota di dalam kelas spesifik
-    public function manage($kelas_id)
+    public function manage(Request $request, $kelas_id)
     {
         $pengaturanAktif = Pengaturan::where('is_active', true)->first();
         $kelas = Kelas::with('jurusan')->findOrFail($kelas_id);
 
-        /// Siswa yang SUDAH ada di kelas ini pada TA Aktif (kecuali yang berstatus keluar)
+        // Siswa yang SUDAH ada di kelas ini pada TA Aktif (kecuali yang berstatus keluar)
         $anggotaTerdaftar = AnggotaKelas::with('siswa')
             ->where('kelas_id', $kelas_id)
             ->where('pengaturan_id', $pengaturanAktif->pengaturan_id)
@@ -69,6 +69,39 @@ class AnggotaKelasController extends Controller
             })
             ->sortBy(fn($ak) => $ak->siswa->nama_lengkap)
             ->values();
+
+        // Filter pencarian nama/NIS/NISN, jenis kelamin, dan agama (jika dikirim melalui query GET)
+        if ($request->filled('search')) {
+            $keyword = mb_strtolower(trim((string) $request->search));
+            $anggotaTerdaftar = $anggotaTerdaftar->filter(function ($ak) use ($keyword) {
+                $nama = mb_strtolower((string) ($ak->siswa->nama_lengkap ?? ''));
+                $nis  = mb_strtolower((string) ($ak->siswa->nis ?? ''));
+                $nisn = mb_strtolower((string) ($ak->siswa->nisn ?? ''));
+
+                return str_contains($nama, $keyword)
+                    || str_contains($nis, $keyword)
+                    || str_contains($nisn, $keyword);
+            })->values();
+        }
+
+        if ($request->filled('jenis_kelamin')) {
+            $jkFilter = strtoupper(trim((string) $request->jenis_kelamin));
+            $anggotaTerdaftar = $anggotaTerdaftar->filter(function ($ak) use ($jkFilter) {
+                return strtoupper(trim((string) ($ak->siswa->jenis_kelamin ?? ''))) === $jkFilter;
+            })->values();
+        }
+
+        if ($request->filled('agama')) {
+            $agamaFilter = strtolower(trim((string) $request->agama));
+            $anggotaTerdaftar = $anggotaTerdaftar->filter(function ($ak) use ($agamaFilter) {
+                $agamaSiswa = strtolower(trim((string) ($ak->siswa->agama ?? '')));
+                if (in_array($agamaFilter, ['kristen', 'protestan'], true)) {
+                    return in_array($agamaSiswa, ['kristen', 'protestan'], true);
+                }
+
+                return $agamaSiswa === $agamaFilter;
+            })->values();
+        }
 
         // Cari ID siswa yang sudah terdaftar di kelas MANAPUN pada TA Aktif
         $idSiswaSudahDikelas = AnggotaKelas::where('pengaturan_id', $pengaturanAktif->pengaturan_id)->pluck('siswa_id');

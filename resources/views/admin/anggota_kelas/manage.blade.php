@@ -111,7 +111,17 @@
                             <option value="P">Perempuan (P)</option>
                         </select>
                     </div>
-                    <div class="col-6 col-md-auto d-flex gap-2">
+                    <div class="col-6 col-md-auto">
+                        <select name="agama" id="filterAgama" class="form-select">
+                            <option value="">Semua Agama</option>
+                            @foreach (['Islam', 'Protestan', 'Katolik', 'Hindu', 'Buddha', 'Konghucu'] as $agm)
+                                <option value="{{ $agm }}" {{ request('agama') === $agm ? 'selected' : '' }}>
+                                    {{ $agm }}
+                                </option>
+                            @endforeach
+                        </select>
+                    </div>
+                    <div class="col-12 col-md-auto d-flex gap-2">
                         <button type="button" id="btnFilterAnggota" class="btn btn-primary px-3">
                             <i class="bi bi-funnel me-1"></i>Filter
                         </button>
@@ -153,6 +163,7 @@
                             @endphp
                             @if ($siswa)
                                 <tr class="anggota-row" data-jk="{{ $siswa->jenis_kelamin }}"
+                                    data-agama="{{ strtolower(trim((string) ($siswa->agama ?? ''))) }}"
                                     data-search="{{ strtolower(($siswa->nama_lengkap ?? '') . ' ' . ($siswa->nis ?? '') . ' ' . ($siswa->nisn ?? '')) }}">
                                     <td class="ps-4 text-muted row-number">{{ $index + 1 }}</td>
                                     <td>
@@ -190,7 +201,7 @@
                                                 data-nama="{{ $siswa->nama_lengkap }}"
                                                 data-jk="{{ $siswa->jenis_kelamin }}" data-agama="{{ $siswa->agama }}"
                                                 data-tempat="{{ $siswa->tempat_lahir ?? '' }}"
-                                                data-tanggal="{{ !empty($siswa->tanggal_lahir) ? \Carbon\Carbon::parse($siswa->tanggal_lahir)->format('Y-m-d') : '' }}"
+                                                data-tanggal="{{ !empty($siswa->tanggal_lahir) ? \Carbon\Carbon\parse($siswa->tanggal_lahir)->format('Y-m-d') : '' }}"
                                                 data-alamat="{{ $siswa->alamat ?? '' }}"
                                                 data-hp="{{ $siswa->no_hp ?? '' }}"
                                                 data-ayah="{{ $siswa->nama_ayah ?? '' }}"
@@ -414,9 +425,10 @@
                 });
             });
 
-            // 2. Pencarian & Filter Jenis Kelamin Instan di Tabel Utama
+            // 2. Pencarian, Filter Jenis Kelamin & Filter Agama Instan di Tabel Utama
             const searchAnggota = document.getElementById('searchAnggota');
             const filterJk = document.getElementById('filterJenisKelamin');
+            const filterAgama = document.getElementById('filterAgama');
             const btnFilter = document.getElementById('btnFilterAnggota');
             const btnReset = document.getElementById('btnResetAnggota');
             const rows = document.querySelectorAll('.anggota-row');
@@ -426,12 +438,17 @@
             function filterTable() {
                 const keyword = searchAnggota.value.trim().toLowerCase();
                 const jkVal = filterJk.value;
+                const agamaVal = filterAgama ? filterAgama.value.trim().toLowerCase() : '';
                 let visible = 0;
 
                 rows.forEach(function(row) {
+                    const rowAgama = (row.dataset.agama || '').trim().toLowerCase();
                     const matchSearch = keyword === '' || row.dataset.search.includes(keyword);
                     const matchJk = jkVal === '' || row.dataset.jk === jkVal;
-                    const show = matchSearch && matchJk;
+                    const matchAgama = agamaVal === ''
+                        || rowAgama === agamaVal
+                        || (agamaVal === 'protestan' && rowAgama === 'kristen');
+                    const show = matchSearch && matchJk && matchAgama;
 
                     row.classList.toggle('d-none', !show);
                     if (show) {
@@ -441,7 +458,7 @@
                     }
                 });
 
-                btnReset.classList.toggle('d-none', keyword === '' && jkVal === '');
+                btnReset.classList.toggle('d-none', keyword === '' && jkVal === '' && agamaVal === '');
                 if (infoJumlah) {
                     infoJumlah.innerHTML =
                         `Menampilkan <strong>${visible}</strong> siswa di kelas <strong>${namaKelas}</strong>`;
@@ -450,11 +467,13 @@
 
             if (searchAnggota) searchAnggota.addEventListener('input', filterTable);
             if (filterJk) filterJk.addEventListener('change', filterTable);
+            if (filterAgama) filterAgama.addEventListener('change', filterTable);
             if (btnFilter) btnFilter.addEventListener('click', filterTable);
             if (btnReset) {
                 btnReset.addEventListener('click', function() {
                     searchAnggota.value = '';
                     filterJk.value = '';
+                    if (filterAgama) filterAgama.value = '';
                     filterTable();
                 });
             }
