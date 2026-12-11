@@ -198,12 +198,16 @@ class PrestasiController extends Controller
     private function resolveWaliKelasOrAdmin()
     {
         $user = Auth::user();
-        if ($user && $user->isGuru() && !$user->punyaAksesModul('prestasi_kehadiran')) {
+        $punyaAksesPrestasi = $user
+            && method_exists($user, 'punyaAksesModul')
+            && ($user->punyaAksesModul('prestasi_kehadiran') || $user->punyaAksesModul('prestasi'));
+
+        if ($user && $user->isGuru() && !$punyaAksesPrestasi) {
             $waliKelas = $user->waliKelasAktif();
             if (!$waliKelas) {
                 abort(403, 'Akses ditolak. Anda tidak terdaftar sebagai Wali Kelas aktif.');
             }
-            return $wali;
+            return $waliKelas;
         }
         return null;
     }
