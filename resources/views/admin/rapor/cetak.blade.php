@@ -15,7 +15,6 @@
             size: {{ $pageSizeCss }};
             margin: 12mm 14mm 18mm 14mm;
 
-            /* Hilangkan header & footer bawaan browser (tanggal, jam, judul halaman, URL) */
             @top-left { content: ""; }
             @top-center { content: ""; }
             @top-right { content: ""; }
@@ -289,48 +288,10 @@
                 box-shadow: none;
             }
             @if (empty($isPdf))
-            <style>
-                @page rapor_page_{{ $idxRapor }} {
-                    @top-left { content: ""; }
-                    @top-center { content: ""; }
-                    @top-right { content: ""; }
-                    @bottom-left {
-                        content: "{{ $cssFooterKiri }}";
-                        font-family: Arial, Helvetica, sans-serif;
-                        font-size: 8pt;
-                        color: #334155;
-                        border-top: 1px solid #94a3b8;
-                        padding-top: 4px;
-                        vertical-align: top;
-                        text-align: left;
-                        white-space: nowrap;
-                    }
-                    @bottom-center {
-                        content: "Halaman " counter(page) " dari " counter(pages);
-                        font-family: Arial, Helvetica, sans-serif;
-                        font-size: 8pt;
-                        font-weight: bold;
-                        color: #334155;
-                        border-top: 1px solid #94a3b8;
-                        padding-top: 4px;
-                        vertical-align: top;
-                        text-align: center;
-                        white-space: nowrap;
-                    }
-                    @bottom-right {
-                        content: "{{ $cssFooterKanan }}";
-                        font-family: Arial, Helvetica, sans-serif;
-                        font-size: 8pt;
-                        color: #334155;
-                        border-top: 1px solid #94a3b8;
-                        padding-top: 4px;
-                        vertical-align: top;
-                        text-align: right;
-                        white-space: nowrap;
-                    }
+                .footer-siswa {
+                    display: none !important;
                 }
-            </style>
-        @endif
+            @endif
         }
     </style>
 </head>
@@ -455,9 +416,9 @@
         @if (empty($isPdf))
             <style>
                 @page rapor_page_{{ $idxRapor }} {
-                    @top-left { content: none; }
-                    @top-center { content: none; }
-                    @top-right { content: none; }
+                    @top-left { content: ""; }
+                    @top-center { content: ""; }
+                    @top-right { content: ""; }
                     @bottom-left {
                         content: "{{ $cssFooterKiri }}";
                         font-family: Arial, Helvetica, sans-serif;
