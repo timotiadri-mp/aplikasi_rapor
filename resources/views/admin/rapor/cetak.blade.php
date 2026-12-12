@@ -13,7 +13,15 @@
 
         @page {
             size: {{ $pageSizeCss }};
-            margin: 12mm 14mm 16mm 14mm;
+            margin: 12mm 14mm 18mm 14mm;
+
+            /* Hilangkan header & footer bawaan browser (tanggal, jam, judul halaman, URL) */
+            @top-left { content: none; }
+            @top-center { content: none; }
+            @top-right { content: none; }
+            @bottom-left { content: none; }
+            @bottom-center { content: none; }
+            @bottom-right { content: none; }
         }
 
         * {
@@ -251,15 +259,20 @@
             text-decoration: underline;
         }
 
-        /* Footer Identitas Halaman */
+        /* Footer Pratinjau Layar (3 Kolom: Identitas | Halaman | Sekolah) */
         .footer-siswa {
-            margin-top: 14px;
+            margin-top: 16px;
             padding-top: 4px;
             border-top: 1px solid #94a3b8;
             font-size: 8pt;
             color: #334155;
             display: flex;
             justify-content: space-between;
+            align-items: center;
+        }
+
+        .footer-siswa .footer-center {
+            font-weight: bold;
         }
 
         @media print {
@@ -275,6 +288,12 @@
                 padding: 0;
                 box-shadow: none;
             }
+            @if (empty($isPdf))
+                /* Sembunyikan footer statis karena sudah digantikan footer @page di setiap halaman */
+                .footer-siswa {
+                    display: none !important;
+                }
+            @endif
         }
     </style>
 </head>
@@ -301,10 +320,9 @@
         <img src="{{ asset('images/logo-sekolah.png') }}" alt="Watermark" class="watermark-bg">
     @endif
 
-    @foreach ($dataRaporList as $rapor)
-     @php
-        
-        $siswa = $rapor['siswa'];
+    @foreach ($dataRaporList as $idxRapor => $rapor)
+        @php
+            $siswa = $rapor['siswa'];
             $kehadiran = $rapor['kehadiran'];
             $bidangKeahlian      = $kelas->jurusan->bidang_keahlian ?? $kelas->bidang_keahlian ?? 'Pariwisata';
             $programKeahlian     = $kelas->jurusan->program_keahlian ?? $kelas->jurusan->nama_jurusan ?? $kelas->program_keahlian ?? '-';
@@ -312,88 +330,138 @@
                 ?? $kelas->jurusan->konsentrasi_keahlian
                 ?? $kelas->jurusan->nama_konsentrasi
                 ?? ($rapor['fase'] === 'E' ? '-' : ($kelas->jurusan->nama_jurusan ?? '-'));
-                // 1. Cari nilai kolom logo dari $pengaturan atau tabel identitas sekolah
-        $logoFile = $pengaturan->logo
-            ?? $pengaturan->logo_sekolah
-            ?? $pengaturan->sekolah_logo
-            ?? $pengaturan->foto
-            ?? null;
 
-        if (!$logoFile && method_exists($pengaturan, 'getAttributes')) {
-            foreach ($pengaturan->getAttributes() as $col => $val) {
-                if ((str_contains(strtolower($col), 'logo') || str_contains(strtolower($col), 'foto')) && !empty($val)) {
-                    $logoFile = $val;
-                    break;
+            // Teks catatan kaki per halaman
+            $namaSekolahFooter = $pengaturan->nama_sekolah ?? 'SMKS Wira Harapan';
+            $teksFooterKiri    = $kelas->nama_kelas . ' | ' . $rapor['nama_tampil'] . ' | ' . ($siswa->nis ?? '-');
+            $cssFooterKiri     = str_replace(['\\', '"', "\n", "\r"], ['\\\\', '\\"', ' ', ' '], $teksFooterKiri);
+            $cssFooterKanan    = str_replace(['\\', '"', "\n", "\r"], ['\\\\', '\\"', ' ', ' '], $namaSekolahFooter);
+
+            // 1. Cari nilai kolom logo dari $pengaturan atau tabel identitas sekolah
+            $logoFile = $pengaturan->logo
+                ?? $pengaturan->logo_sekolah
+                ?? $pengaturan->sekolah_logo
+                ?? $pengaturan->foto
+                ?? null;
+
+            if (!$logoFile && method_exists($pengaturan, 'getAttributes')) {
+                foreach ($pengaturan->getAttributes() as $col => $val) {
+                    if ((str_contains(strtolower($col), 'logo') || str_contains(strtolower($col), 'foto')) && !empty($val)) {
+                        $logoFile = $val;
+                        break;
+                    }
                 }
             }
-        }
 
-        if (!$logoFile) {
-            foreach (['sekolahs', 'sekolah', 'identitas_sekolahs', 'identitas_sekolah', 'profil_sekolahs', 'profil_sekolah'] as $tbl) {
-                if (\Illuminate\Support\Facades\Schema::hasTable($tbl)) {
-                    $rowSekolah = \Illuminate\Support\Facades\DB::table($tbl)->first();
-                    if ($rowSekolah) {
-                        foreach ((array) $rowSekolah as $col => $val) {
-                            if ((str_contains(strtolower($col), 'logo') || str_contains(strtolower($col), 'foto')) && !empty($val)) {
-                                $logoFile = $val;
-                                break 2;
+            if (!$logoFile) {
+                foreach (['sekolahs', 'sekolah', 'identitas_sekolahs', 'identitas_sekolah', 'profil_sekolahs', 'profil_sekolah'] as $tbl) {
+                    if (\Illuminate\Support\Facades\Schema::hasTable($tbl)) {
+                        $rowSekolah = \Illuminate\Support\Facades\DB::table($tbl)->first();
+                        if ($rowSekolah) {
+                            foreach ((array) $rowSekolah as $col => $val) {
+                                if ((str_contains(strtolower($col), 'logo') || str_contains(strtolower($col), 'foto')) && !empty($val)) {
+                                    $logoFile = $val;
+                                    break 2;
+                                }
                             }
                         }
                     }
                 }
             }
-        }
 
-        // 2. Susun kandidat path di folder storage/sekolah_logo
-        $kandidatPaths = [];
-        if ($logoFile) {
-            $rawPath        = parse_url($logoFile, PHP_URL_PATH) ?: $logoFile;
-            $cleanPath      = ltrim($rawPath, '/');
-            $withoutStorage = preg_replace('#^(storage|public)/#', '', $cleanPath);
-            $namaFile       = basename($cleanPath);
+            // 2. Susun kandidat path di folder storage/sekolah_logo
+            $kandidatPaths = [];
+            if ($logoFile) {
+                $rawPath        = parse_url($logoFile, PHP_URL_PATH) ?: $logoFile;
+                $cleanPath      = ltrim($rawPath, '/');
+                $withoutStorage = preg_replace('#^(storage|public)/#', '', $cleanPath);
+                $namaFile       = basename($cleanPath);
 
-            $kandidatPaths = [
-                public_path('storage/sekolah_logo/' . $namaFile),
-                storage_path('app/public/sekolah_logo/' . $namaFile),
-                public_path('storage/' . $withoutStorage),
-                storage_path('app/public/' . $withoutStorage),
-                public_path($cleanPath),
-            ];
-        }
+                $kandidatPaths = [
+                    public_path('storage/sekolah_logo/' . $namaFile),
+                    storage_path('app/public/sekolah_logo/' . $namaFile),
+                    public_path('storage/' . $withoutStorage),
+                    storage_path('app/public/' . $withoutStorage),
+                    public_path($cleanPath),
+                ];
+            }
 
-        // Fallback langsung ke folder public/storage/sekolah_logo & storage/app/public/sekolah_logo
-        foreach ([public_path('storage/sekolah_logo'), storage_path('app/public/sekolah_logo')] as $folderLogo) {
-            if (is_dir($folderLogo)) {
-                $files = glob($folderLogo . '/*.{png,jpg,jpeg,webp,PNG,JPG,JPEG}', GLOB_BRACE);
-                if (!empty($files)) {
-                    usort($files, fn($a, $b) => filemtime($b) <=> filemtime($a));
-                    $kandidatPaths[] = $files[0];
+            // Fallback langsung ke folder public/storage/sekolah_logo & storage/app/public/sekolah_logo
+            foreach ([public_path('storage/sekolah_logo'), storage_path('app/public/sekolah_logo')] as $folderLogo) {
+                if (is_dir($folderLogo)) {
+                    $files = glob($folderLogo . '/*.{png,jpg,jpeg,webp,PNG,JPG,JPEG}', GLOB_BRACE);
+                    if (!empty($files)) {
+                        usort($files, fn($a, $b) => filemtime($b) <=> filemtime($a));
+                        $kandidatPaths[] = $files[0];
+                    }
                 }
             }
-        }
 
-        // 3. Konversi ke Base64 agar tampil di Pratinjau Cetak & Download PDF (DomPDF)
-        $logoSrc = null;
-        foreach ($kandidatPaths as $path) {
-            if ($path && file_exists($path) && is_file($path)) {
-                $ext = strtolower(pathinfo($path, PATHINFO_EXTENSION));
-                $mimeMap = [
-                    'png'  => 'image/png',
-                    'jpg'  => 'image/jpeg',
-                    'jpeg' => 'image/jpeg',
-                    'webp' => 'image/webp',
-                ];
-                $mime    = $mimeMap[$ext] ?? 'image/png';
-                $logoSrc = 'data:' . $mime . ';base64,' . base64_encode(file_get_contents($path));
-                break;
+            // 3. Konversi ke Base64 agar tampil di Pratinjau Cetak & Download PDF (DomPDF)
+            $logoSrc = null;
+            foreach ($kandidatPaths as $path) {
+                if ($path && file_exists($path) && is_file($path)) {
+                    $ext = strtolower(pathinfo($path, PATHINFO_EXTENSION));
+                    $mimeMap = [
+                        'png'  => 'image/png',
+                        'jpg'  => 'image/jpeg',
+                        'jpeg' => 'image/jpeg',
+                        'webp' => 'image/webp',
+                    ];
+                    $mime    = $mimeMap[$ext] ?? 'image/png';
+                    $logoSrc = 'data:' . $mime . ';base64,' . base64_encode(file_get_contents($path));
+                    break;
+                }
             }
-        }
-    @endphp
+        @endphp
 
-        <div class="rapor-siswa-wrapper">
+        @if (empty($isPdf))
+            <style>
+                @page rapor_page_{{ $idxRapor }} {
+                    @top-left { content: none; }
+                    @top-center { content: none; }
+                    @top-right { content: none; }
+                    @bottom-left {
+                        content: "{{ $cssFooterKiri }}";
+                        font-family: Arial, Helvetica, sans-serif;
+                        font-size: 8pt;
+                        color: #334155;
+                        border-top: 1px solid #94a3b8;
+                        padding-top: 4px;
+                        vertical-align: top;
+                        text-align: left;
+                        white-space: nowrap;
+                    }
+                    @bottom-center {
+                        content: "Halaman " counter(page) " dari " counter(pages);
+                        font-family: Arial, Helvetica, sans-serif;
+                        font-size: 8pt;
+                        font-weight: bold;
+                        color: #334155;
+                        border-top: 1px solid #94a3b8;
+                        padding-top: 4px;
+                        vertical-align: top;
+                        text-align: center;
+                        white-space: nowrap;
+                    }
+                    @bottom-right {
+                        content: "{{ $cssFooterKanan }}";
+                        font-family: Arial, Helvetica, sans-serif;
+                        font-size: 8pt;
+                        color: #334155;
+                        border-top: 1px solid #94a3b8;
+                        padding-top: 4px;
+                        vertical-align: top;
+                        text-align: right;
+                        white-space: nowrap;
+                    }
+                }
+            </style>
+        @endif
+
+        <div class="rapor-siswa-wrapper" @if (empty($isPdf)) style="page: rapor_page_{{ $idxRapor }};" @endif>
             <div class="rapor-content">
-                <!-- JUDUL -->
-               <!-- KOP / JUDUL RAPOR -->
+                <!-- KOP / JUDUL RAPOR -->
                 <table class="tabel-kop">
                     <tr>
                         <td class="kop-logo">
@@ -432,21 +500,21 @@
                     <tr>
                         <td class="id-label">Sekolah</td>
                         <td class="id-sep">:</td>
-                        <td class="id-val">{{ $pengaturan->nama_sekolah ?? 'SMKS Wira Harapan' }}</td>
+                        <td class="id-val">{{ $namaSekolahFooter }}</td>
 
                         <td class="id-label-r">Semester</td>
                         <td class="id-sep">:</td>
                         <td class="id-val-r">{{ strtoupper($pengaturan->semester ?? 'GANJIL') }}</td>
                     </tr>
                     <tr>
-    <td class="id-label">Bidang Keahlian</td>
-    <td class="id-sep">:</td>
-    <td class="id-val">{{ $bidangKeahlian }}</td>
+                        <td class="id-label">Bidang Keahlian</td>
+                        <td class="id-sep">:</td>
+                        <td class="id-val">{{ $bidangKeahlian }}</td>
 
-    <td class="id-label-r">Tahun Pelajaran</td>
-    <td class="id-sep">:</td>
-    <td class="id-val-r">{{ $pengaturan->tahun_ajaran ?? '-' }}</td>
-</tr>
+                        <td class="id-label-r">Tahun Pelajaran</td>
+                        <td class="id-sep">:</td>
+                        <td class="id-val-r">{{ $pengaturan->tahun_ajaran ?? '-' }}</td>
+                    </tr>
                     <tr>
                         <td class="id-label">Program Keahlian</td>
                         <td class="id-sep">:</td>
@@ -474,7 +542,7 @@
                             <tr class="row-kelompok">
                                 <td colspan="4">{{ $namaKelompok }}</td>
                             </tr>
-                          @foreach ($listMapel as $idx => $item)
+                            @foreach ($listMapel as $idx => $item)
                                 <tr>
                                     <td style="text-align: center;">{{ $idx + 1 }}</td>
                                     <td>
@@ -647,14 +715,24 @@
                     </table>
                 </div>
 
-                <!-- FOOTER IDENTITAS -->
+                <!-- FOOTER PRATINJAU LAYAR -->
                 <div class="footer-siswa">
-                    <span>{{ $kelas->nama_kelas }} | {{ $rapor['nama_tampil'] }} | {{ $siswa->nis ?? '-' }}</span>
-                    <span>SMKS Wira Harapan</span>
+                    <span>{{ $teksFooterKiri }}</span>
+                    <span class="footer-center">Halaman 1</span>
+                    <span>{{ $namaSekolahFooter }}</span>
                 </div>
             </div>
         </div>
     @endforeach
 
+    <script>
+        const judulAsli = document.title;
+        window.addEventListener('beforeprint', function () {
+            document.title = '\u00A0';
+        });
+        window.addEventListener('afterprint', function () {
+            document.title = judulAsli;
+        });
+    </script>
 </body>
 </html>
