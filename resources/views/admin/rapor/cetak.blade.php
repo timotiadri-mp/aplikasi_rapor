@@ -223,6 +223,20 @@
             font-weight: bold;
             font-size: 9.5pt;
             margin: 10px 0 4px 0;
+            page-break-after: avoid;
+            break-after: avoid;
+        }
+
+        /* Mencegah judul bagian terpisah dari kotak atau tabel di bawahnya */
+        .keep-section {
+            page-break-inside: avoid;
+            break-inside: avoid;
+        }
+
+        /* Mengelompokkan bagian penutup (Ketidakhadiran s.d. Pengesahan) agar pindah utuh jika halaman penuh */
+        .blok-penutup-rapor {
+            page-break-inside: avoid;
+            break-inside: avoid;
         }
 
         .box-kotak {
@@ -237,7 +251,7 @@
 
         /* Blok Tanda Tangan */
         .blok-ttd {
-            margin-top: 16px;
+            margin-top: 14px;
             page-break-inside: avoid;
             break-inside: avoid;
         }
@@ -263,7 +277,7 @@
             margin-top: 16px;
             padding-top: 4px;
             border-top: 1px solid #94a3b8;
-            font-size: 8pt;
+            font-size: 7.5pt;
             color: #334155;
             display: flex;
             justify-content: space-between;
@@ -422,18 +436,17 @@
                     @bottom-left {
                         content: "{{ $cssFooterKiri }}";
                         font-family: Arial, Helvetica, sans-serif;
-                        font-size: 8pt;
+                        font-size: 7.5pt;
                         color: #334155;
                         border-top: 1px solid #94a3b8;
                         padding-top: 4px;
                         vertical-align: top;
                         text-align: left;
-                        white-space: nowrap;
                     }
                     @bottom-center {
                         content: "Halaman " counter(page) " dari " counter(pages);
                         font-family: Arial, Helvetica, sans-serif;
-                        font-size: 8pt;
+                        font-size: 7.5pt;
                         font-weight: bold;
                         color: #334155;
                         border-top: 1px solid #94a3b8;
@@ -445,7 +458,7 @@
                     @bottom-right {
                         content: "{{ $cssFooterKanan }}";
                         font-family: Arial, Helvetica, sans-serif;
-                        font-size: 8pt;
+                        font-size: 7.5pt;
                         color: #334155;
                         border-top: 1px solid #94a3b8;
                         padding-top: 4px;
@@ -575,142 +588,155 @@
                 </table>
 
                 <!-- KOKURIKULER -->
-                <div class="section-title">Kokurikuler</div>
-                <div class="box-kotak">
-                    @if ($rapor['kokurikuler']->isNotEmpty())
-                        @foreach ($rapor['kokurikuler'] as $koku)
-                            <div style="margin-bottom: 4px;">
-                                @if (!empty($koku->kokurikuler?->tema))
-                                    <strong>{{ $koku->kokurikuler->tema }}:</strong>
-                                @endif
-                                {{ $koku->deskripsi ?? $koku->capaian ?? '-' }}
-                            </div>
-                        @endforeach
-                    @else
-                        -
-                    @endif
+                <div class="keep-section">
+                    <div class="section-title">Kokurikuler</div>
+                    <div class="box-kotak">
+                        @if ($rapor['kokurikuler']->isNotEmpty())
+                            @foreach ($rapor['kokurikuler'] as $koku)
+                                <div style="margin-bottom: 4px;">
+                                    @if (!empty($koku->kokurikuler?->tema))
+                                        <strong>{{ $koku->kokurikuler->tema }}:</strong>
+                                    @endif
+                                    {{ $koku->deskripsi ?? $koku->capaian ?? '-' }}
+                                </div>
+                            @endforeach
+                        @else
+                            -
+                        @endif
+                    </div>
                 </div>
 
                 <!-- EKSTRAKURIKULER -->
-                <div class="section-title">Ekstrakurikuler</div>
-                <table class="tabel-rapor">
-                    <thead>
-                        <tr>
-                            <th style="width: 38px;">No.</th>
-                            <th style="width: 34%;">Kegiatan Ekstrakurikuler</th>
-                            <th style="width: 18%;">Predikat</th>
-                            <th>Keterangan</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        @forelse ($rapor['ekstrakurikuler'] as $idx => $eks)
+                <div class="keep-section">
+                    <div class="section-title">Ekstrakurikuler</div>
+                    <table class="tabel-rapor">
+                        <thead>
                             <tr>
-                                <td style="text-align: center;">{{ $idx + 1 }}</td>
-                                <td>{{ $eks->ekstrakurikuler->nama_ekstra ?? $eks->ekstrakurikuler->nama_ekstrakurikuler ?? '-' }}</td>
-                                <td style="text-align: center;">{{ $eks->predikat ?? '-' }}</td>
-                                <td>{{ $eks->keterangan ?? $eks->deskripsi ?? '-' }}</td>
+                                <th style="width: 38px;">No.</th>
+                                <th style="width: 34%;">Kegiatan Ekstrakurikuler</th>
+                                <th style="width: 18%;">Predikat</th>
+                                <th>Keterangan</th>
                             </tr>
-                        @empty
-                            <tr>
-                                <td style="text-align: center;">1</td>
-                                <td>-</td>
-                                <td style="text-align: center;">-</td>
-                                <td>-</td>
-                            </tr>
-                        @endforelse
-                    </tbody>
-                </table>
-
-                <!-- PRESTASI -->
-                <div class="section-title">Prestasi</div>
-                <table class="tabel-rapor">
-                    <thead>
-                        <tr>
-                            <th style="width: 38px;">No.</th>
-                            <th style="width: 28%;">Jenis Lomba</th>
-                            <th style="width: 26%;">Penyelenggara</th>
-                            <th style="width: 20%;">Hasil</th>
-                            <th>Tingkat</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        @forelse ($rapor['prestasi'] as $idx => $pres)
-                            <tr>
-                                <td style="text-align: center;">{{ $idx + 1 }}</td>
-                                <td>{{ $pres->jenis_lomba ?? '-' }}</td>
-                                <td>{{ $pres->penyelenggara ?? '-' }}</td>
-                                <td style="text-align: center;">{{ $pres->hasil ?? '-' }}</td>
-                                <td style="text-align: center;">{{ $pres->tingkat ?? '-' }}</td>
-                            </tr>
-                        @empty
-                            <tr>
-                                <td style="text-align: center;">1</td>
-                                <td>-</td>
-                                <td>-</td>
-                                <td style="text-align: center;">-</td>
-                                <td style="text-align: center;">-</td>
-                            </tr>
-                        @endforelse
-                    </tbody>
-                </table>
-
-                <!-- KETIDAKHADIRAN -->
-                <table class="tabel-rapor" style="width: 48%; margin-top: 10px;">
-                    <thead>
-                        <tr>
-                            <th colspan="2">Ketidakhadiran</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        <tr>
-                            <td style="width: 58%;">Sakit</td>
-                            <td>: {{ $kehadiran->sakit ?? 0 }} Hari</td>
-                        </tr>
-                        <tr>
-                            <td>Izin</td>
-                            <td>: {{ $kehadiran->izin ?? 0 }} Hari</td>
-                        </tr>
-                        <tr>
-                            <td>Tanpa Keterangan</td>
-                            <td>: {{ $kehadiran->alpa ?? $kehadiran->tanpa_keterangan ?? 0 }} Hari</td>
-                        </tr>
-                    </tbody>
-                </table>
-
-                <!-- CATATAN WALI KELAS -->
-                <div class="section-title">Catatan Wali Kelas</div>
-                <div class="box-kotak">
-                    {{ $kehadiran->catatan_wali_kelas ?? $kehadiran->catatan ?? '-' }}
+                        </thead>
+                        <tbody>
+                            @forelse ($rapor['ekstrakurikuler'] as $idx => $eks)
+                                <tr>
+                                    <td style="text-align: center;">{{ $idx + 1 }}</td>
+                                    <td>{{ $eks->ekstrakurikuler->nama_ekstra ?? $eks->ekstrakurikuler->nama_ekstrakurikuler ?? '-' }}</td>
+                                    <td style="text-align: center;">{{ $eks->predikat ?? '-' }}</td>
+                                    <td>{{ $eks->keterangan ?? $eks->deskripsi ?? '-' }}</td>
+                                </tr>
+                            @empty
+                                <tr>
+                                    <td style="text-align: center;">1</td>
+                                    <td>-</td>
+                                    <td style="text-align: center;">-</td>
+                                    <td>-</td>
+                                </tr>
+                            @endforelse
+                        </tbody>
+                    </table>
                 </div>
 
-                <!-- TANGGAPAN ORANG TUA / WALI MURID -->
-                <div class="section-title">Tanggapan Orang Tua / Wali Murid</div>
-                <div class="box-kotak" style="min-height: 55px;"></div>
-
-                <!-- BLOK PENGESAHAN / TANDA TANGAN -->
-                <div class="blok-ttd">
-                    <table class="tabel-ttd">
-                        <tr>
-                            <td style="width: 52%; padding-left: 24px;">
-                                Orang Tua / Wali,<br><br><br><br><br>
-                                ....................................................
-                            </td>
-                            <td style="width: 48%; padding-left: 24px; text-align: center;">
-                                {{ $pengaturanRapor->tempat_tanggal }}<br>
-                                Wali Kelas,<br><br><br><br>
-                                <span class="nama-terang">{{ $rapor['nama_wali_kelas'] }}</span><br>
-                                NIP. {{ $rapor['nip_wali_kelas'] }}
-                            </td>
-                        </tr>
-                        <tr>
-                            <td colspan="2" style="text-align: center; padding-top: 14px;">
-                                Mengetahui,<br>
-                                Kepala Sekolah<br><br><br><br>
-                                <span class="nama-terang">{{ $pengaturan->kepala_sekolah ?? 'Rai Jaya Kristiana, SE, MM' }}</span><br>
-                                NIP. {{ $pengaturan->nip_kepala_sekolah ?? '-' }}
-                            </td>
-                        </tr>
+                <!-- PRESTASI -->
+                <div class="keep-section">
+                    <div class="section-title">Prestasi</div>
+                    <table class="tabel-rapor">
+                        <thead>
+                            <tr>
+                                <th style="width: 38px;">No.</th>
+                                <th style="width: 28%;">Jenis Lomba</th>
+                                <th style="width: 26%;">Penyelenggara</th>
+                                <th style="width: 20%;">Hasil</th>
+                                <th>Tingkat</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @forelse ($rapor['prestasi'] as $idx => $pres)
+                                <tr>
+                                    <td style="text-align: center;">{{ $idx + 1 }}</td>
+                                    <td>{{ $pres->jenis_lomba ?? '-' }}</td>
+                                    <td>{{ $pres->penyelenggara ?? '-' }}</td>
+                                    <td style="text-align: center;">{{ $pres->hasil ?? '-' }}</td>
+                                    <td style="text-align: center;">{{ $pres->tingkat ?? '-' }}</td>
+                                </tr>
+                            @empty
+                                <tr>
+                                    <td style="text-align: center;">1</td>
+                                    <td>-</td>
+                                    <td>-</td>
+                                    <td style="text-align: center;">-</td>
+                                    <td style="text-align: center;">-</td>
+                                </tr>
+                            @endforelse
+                        </tbody>
                     </table>
+                </div>
+
+                <!-- BLOK PENUTUP RAPOR (KETIDAKHADIRAN, CATATAN, TANGGAPAN ORANG TUA & PENGESAHAN) -->
+                <div class="blok-penutup-rapor">
+                    <!-- KETIDAKHADIRAN -->
+                    <table class="tabel-rapor" style="width: 48%; margin-top: 10px;">
+                        <thead>
+                            <tr>
+                                <th colspan="2">Ketidakhadiran</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td style="width: 58%;">Sakit</td>
+                                <td>: {{ $kehadiran->sakit ?? 0 }} Hari</td>
+                            </tr>
+                            <tr>
+                                <td>Izin</td>
+                                <td>: {{ $kehadiran->izin ?? 0 }} Hari</td>
+                            </tr>
+                            <tr>
+                                <td>Tanpa Keterangan</td>
+                                <td>: {{ $kehadiran->alpa ?? $kehadiran->tanpa_keterangan ?? 0 }} Hari</td>
+                            </tr>
+                        </tbody>
+                    </table>
+
+                    <!-- CATATAN WALI KELAS -->
+                    <div class="keep-section">
+                        <div class="section-title">Catatan Wali Kelas</div>
+                        <div class="box-kotak">
+                            {{ $kehadiran->catatan_wali_kelas ?? $kehadiran->catatan ?? '-' }}
+                        </div>
+                    </div>
+
+                    <!-- TANGGAPAN ORANG TUA / WALI MURID -->
+                    <div class="keep-section">
+                        <div class="section-title">Tanggapan Orang Tua / Wali Murid</div>
+                        <div class="box-kotak" style="min-height: 150px;"></div>
+                    </div>
+
+                    <!-- BLOK PENGESAHAN / TANDA TANGAN -->
+                    <div class="blok-ttd">
+                        <table class="tabel-ttd">
+                            <tr>
+                                <td style="width: 52%; padding-left: 24px;">
+                                    Orang Tua / Wali,<br><br><br><br><br>
+                                    ....................................................
+                                </td>
+                                <td style="width: 48%; padding-left: 24px; text-align: center;">
+                                    {{ $pengaturanRapor->tempat_tanggal }}<br>
+                                    Wali Kelas,<br><br><br><br>
+                                    <span class="nama-terang">{{ $rapor['nama_wali_kelas'] }}</span><br>
+                                    NIP. {{ $rapor['nip_wali_kelas'] }}
+                                </td>
+                            </tr>
+                            <tr>
+                                <td colspan="2" style="text-align: center; padding-top: 14px;">
+                                    Mengetahui,<br>
+                                    Kepala Sekolah<br><br><br><br>
+                                    <span class="nama-terang">{{ $pengaturan->kepala_sekolah ?? 'Rai Jaya Kristiana, SE, MM' }}</span><br>
+                                    NIP. {{ $pengaturan->nip_kepala_sekolah ?? '-' }}
+                                </td>
+                            </tr>
+                        </table>
+                    </div>
                 </div>
 
                 <!-- FOOTER PRATINJAU LAYAR -->
