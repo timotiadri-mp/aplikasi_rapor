@@ -279,6 +279,7 @@
                                     <option value="Harapan 2">Harapan 2</option>
                                     <option value="Harapan 3">Harapan 3</option>
                                     <option value="Finalis">Finalis</option>
+                                    <option value="Juara favorit">Juara favorit </option>
                                 </select>
                             </div>
                             <div class="col-6 col-md-3">
