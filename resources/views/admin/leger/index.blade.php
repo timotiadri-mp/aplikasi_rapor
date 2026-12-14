@@ -152,6 +152,189 @@
                 </div>
             </div>
 
+            <!-- Panel Monitoring Status Validasi Guru Pengampu (Individu & Tim Teaching) -->
+            @if (!empty($leger['monitoring_validasi']))
+                @php
+                    $mon = $leger['monitoring_validasi'];
+                    $persenVal = $mon['total_mapel'] > 0
+                        ? round(($mon['total_sudah'] / $mon['total_mapel']) * 100)
+                        : 0;
+                @endphp
+
+                <div class="card card-modern border-0 shadow-sm mb-4">
+                    <div
+                        class="card-header bg-white py-3 px-4 d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-2">
+                        <div>
+                            <h6 class="fw-bold text-dark mb-0">
+                                <i class="bi bi-clipboard2-check-fill text-primary me-2"></i>Status Validasi Nilai Guru
+                                Pengampu
+                            </h6>
+                            <small class="text-muted">
+                                Nilai mata pelajaran tim otomatis digabung dan masuk ke Leger setelah seluruh guru dalam tim
+                                melakukan validasi.
+                            </small>
+                        </div>
+                        <div class="d-flex flex-wrap align-items-center gap-2">
+                            <span
+                                class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle px-3 py-2">
+                                Belum Validasi: {{ $mon['total_belum'] }}
+                            </span>
+                            <span class="badge bg-success-subtle text-success border border-success-subtle px-3 py-2">
+                                Sudah Validasi: {{ $mon['total_sudah'] }} / {{ $mon['total_mapel'] }}
+                                ({{ $persenVal }}%)
+                            </span>
+                            <button class="btn btn-sm btn-outline-secondary" type="button" data-bs-toggle="collapse"
+                                data-bs-target="#collapseStatusValidasi" aria-expanded="true"
+                                title="Sembunyikan/Tampilkan Detail Validasi">
+                                <i class="bi bi-chevron-expand"></i>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="collapse show" id="collapseStatusValidasi">
+                        <div class="card-body p-4">
+                            <div class="row g-4">
+                                <!-- KOLOM 1: BELUM VALIDASI -->
+                                <div class="col-12 col-lg-6">
+                                    <div class="border border-warning border-opacity-50 rounded-3 h-100 overflow-hidden">
+                                        <div
+                                            class="bg-warning-subtle px-3 py-2 border-bottom border-warning border-opacity-25 d-flex justify-content-between align-items-center">
+                                            <span class="fw-bold text-warning-emphasis small">
+                                                <i class="bi bi-hourglass-split me-1"></i> BELUM VALIDASI NILAI
+                                                ({{ $mon['total_belum'] }} Mapel)
+                                            </span>
+                                        </div>
+                                        <div class="p-3">
+                                            @if (count($mon['belum_validasi']) > 0)
+                                                @foreach ($mon['belum_validasi'] as $item)
+                                                    <div class="border rounded-3 py-2 px-3 mb-2 bg-light-subtle">
+                                                        <div
+                                                            class="d-flex justify-content-between align-items-start gap-2 mb-1">
+                                                            <div>
+                                                                <div class="fw-bold text-dark small">
+                                                                    {{ $item['nama_mapel'] }}</div>
+                                                                <span class="badge bg-secondary-subtle text-secondary"
+                                                                    style="font-size: 0.7rem;">
+                                                                    {{ $item['kelompok'] }}
+                                                                </span>
+                                                            </div>
+                                                            @if ($item['is_tim'])
+                                                                <span
+                                                                    class="badge bg-info-subtle text-info-emphasis border border-info-subtle">
+                                                                    <i
+                                                                        class="bi bi-people-fill me-1"></i>{{ $item['tipe_pengampu'] }}
+                                                                </span>
+                                                            @else
+                                                                <span class="badge bg-light text-dark border">
+                                                                    <i
+                                                                        class="bi bi-person-fill me-1"></i>{{ $item['tipe_pengampu'] }}
+                                                                </span>
+                                                            @endif
+                                                        </div>
+
+                                                        <ul class="list-unstyled mb-0 mt-2 small">
+                                                            @foreach ($item['daftar_guru'] as $g)
+                                                                <li
+                                                                    class="d-flex justify-content-between align-items-center py-1 border-top">
+                                                                    <span class="text-dark">
+                                                                        <i
+                                                                            class="bi bi-person-circle text-muted me-1"></i>{{ $g['nama_guru'] }}
+                                                                    </span>
+                                                                    @if ($g['sudah_validasi'])
+                                                                        <span class="badge bg-success-subtle text-success">
+                                                                            <i class="bi bi-check-circle-fill me-1"></i>Sudah
+                                                                            Validasi
+                                                                        </span>
+                                                                    @else
+                                                                        <span class="badge bg-danger-subtle text-danger">
+                                                                            <i
+                                                                                class="bi bi-x-circle-fill me-1"></i>{{ $g['status_label'] }}
+                                                                        </span>
+                                                                    @endif
+                                                                </li>
+                                                            @endforeach
+                                                        </ul>
+                                                    </div>
+                                                @endforeach
+                                            @else
+                                                <div class="text-center text-success py-4 small">
+                                                    <i class="bi bi-check-circle-fill fs-4 d-block mb-1"></i>
+                                                    Seluruh mata pelajaran di kelas ini sudah divalidasi!
+                                                </div>
+                                            @endif
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <!-- KOLOM 2: SUDAH VALIDASI -->
+                                <div class="col-12 col-lg-6">
+                                    <div class="border border-success border-opacity-50 rounded-3 h-100 overflow-hidden">
+                                        <div
+                                            class="bg-success-subtle px-3 py-2 border-bottom border-success border-opacity-25 d-flex justify-content-between align-items-center">
+                                            <span class="fw-bold text-success small">
+                                                <i class="bi bi-check-circle-fill me-1"></i> SUDAH VALIDASI NILAI
+                                                ({{ $mon['total_sudah'] }} Mapel)
+                                            </span>
+                                        </div>
+                                        <div class="p-3">
+                                            @if (count($mon['sudah_validasi']) > 0)
+                                                @foreach ($mon['sudah_validasi'] as $item)
+                                                    <div class="border rounded-3 py-2 px-3 mb-2 bg-white">
+                                                        <div
+                                                            class="d-flex justify-content-between align-items-start gap-2 mb-1">
+                                                            <div>
+                                                                <div class="fw-bold text-dark small">
+                                                                    {{ $item['nama_mapel'] }}</div>
+                                                                <span class="badge bg-secondary-subtle text-secondary"
+                                                                    style="font-size: 0.7rem;">
+                                                                    {{ $item['kelompok'] }}
+                                                                </span>
+                                                            </div>
+                                                            @if ($item['is_tim'])
+                                                                <span
+                                                                    class="badge bg-info-subtle text-info-emphasis border border-info-subtle">
+                                                                    <i
+                                                                        class="bi bi-people-fill me-1"></i>{{ $item['tipe_pengampu'] }}
+                                                                </span>
+                                                            @else
+                                                                <span class="badge bg-light text-dark border">
+                                                                    <i
+                                                                        class="bi bi-person-fill me-1"></i>{{ $item['tipe_pengampu'] }}
+                                                                </span>
+                                                            @endif
+                                                        </div>
+
+                                                        <ul class="list-unstyled mb-0 mt-2 small">
+                                                            @foreach ($item['daftar_guru'] as $g)
+                                                                <li
+                                                                    class="d-flex justify-content-between align-items-center py-1 border-top">
+                                                                    <span class="text-dark">
+                                                                        <i
+                                                                            class="bi bi-person-check-fill text-success me-1"></i>{{ $g['nama_guru'] }}
+                                                                    </span>
+                                                                    <span class="badge bg-success-subtle text-success">
+                                                                        Sudah Validasi
+                                                                    </span>
+                                                                </li>
+                                                            @endforeach
+                                                        </ul>
+                                                    </div>
+                                                @endforeach
+                                            @else
+                                                <div class="text-center text-muted py-4 small">
+                                                    <i class="bi bi-info-circle fs-4 d-block mb-1"></i>
+                                                    Belum ada mata pelajaran yang divalidasi di kelas ini.
+                                                </div>
+                                            @endif
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            @endif
+
             @if (count($leger['baris_siswa']) === 0)
                 <div class="alert alert-warning border-0 shadow-sm rounded-3">
                     <i class="bi bi-people-fill me-2"></i>
@@ -277,46 +460,52 @@
 
                                             <!-- Kokurikuler -->
                                             <td class="kolom-deskripsi">
-                                                @forelse($row['kokurikuler'] as $k)
-                                                    <div class="mb-1">
-                                                        <strong
-                                                            class="text-dark">{{ $k->kokurikuler->tema ?? ($k->kokurikuler->nama_kegiatan ?? 'Kokurikuler') }}:</strong>
-                                                        {{ $k->deskripsi ?? '-' }}
-                                                    </div>
-                                                @empty
+                                                @if ($row['kokurikuler']->isNotEmpty())
+                                                    @foreach ($row['kokurikuler'] as $k)
+                                                        <div class="mb-1">
+                                                            <strong
+                                                                class="text-dark">{{ $k->kokurikuler->tema ?? ($k->kokurikuler->nama_kegiatan ?? 'Kokurikuler') }}:</strong>
+                                                            {{ $k->deskripsi ?? '-' }}
+                                                        </div>
+                                                    @endforeach
+                                                @else
                                                     <span class="text-muted">-</span>
-                                                @endforelse
+                                                @endif
                                             </td>
 
                                             <!-- Ekstrakurikuler -->
                                             <td class="kolom-deskripsi">
-                                                @forelse($row['ekstra'] as $e)
-                                                    <div class="mb-1">
-                                                        <span
-                                                            class="fw-bold text-dark">{{ $e->ekstrakurikuler->nama_ekstra ?? '-' }}</span>
-                                                        <span
-                                                            class="badge bg-info-subtle text-info-emphasis">{{ $e->predikat }}</span>
-                                                        @if ($e->keterangan)
-                                                            <div class="text-muted">{{ $e->keterangan }}</div>
-                                                        @endif
-                                                    </div>
-                                                @empty
+                                                @if ($row['ekstra']->isNotEmpty())
+                                                    @foreach ($row['ekstra'] as $e)
+                                                        <div class="mb-1">
+                                                            <span
+                                                                class="fw-bold text-dark">{{ $e->ekstrakurikuler->nama_ekstra ?? '-' }}</span>
+                                                            <span
+                                                                class="badge bg-info-subtle text-info-emphasis">{{ $e->predikat }}</span>
+                                                            @if ($e->keterangan)
+                                                                <div class="text-muted">{{ $e->keterangan }}</div>
+                                                            @endif
+                                                        </div>
+                                                    @endforeach
+                                                @else
                                                     <span class="text-muted">-</span>
-                                                @endforelse
+                                                @endif
                                             </td>
 
                                             <!-- Prestasi -->
                                             <td class="kolom-deskripsi">
-                                                @forelse($row['prestasi'] as $p)
-                                                    <div class="mb-1">
-                                                        <span
-                                                            class="badge bg-warning text-dark">{{ $p->hasil }}</span>
-                                                        <strong class="text-dark">{{ $p->jenis_lomba }}</strong>
-                                                        <span class="text-muted">(Tk. {{ $p->tingkat }})</span>
-                                                    </div>
-                                                @empty
+                                                @if ($row['prestasi']->isNotEmpty())
+                                                    @foreach ($row['prestasi'] as $p)
+                                                        <div class="mb-1">
+                                                            <span
+                                                                class="badge bg-warning text-dark">{{ $p->hasil }}</span>
+                                                            <strong class="text-dark">{{ $p->jenis_lomba }}</strong>
+                                                            <span class="text-muted">(Tk. {{ $p->tingkat }})</span>
+                                                        </div>
+                                                    @endforeach
+                                                @else
                                                     <span class="text-muted">-</span>
-                                                @endforelse
+                                                @endif
                                             </td>
 
                                             <!-- Kehadiran -->

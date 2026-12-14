@@ -6,10 +6,13 @@ use App\Exports\LegerExport;
 use App\Models\AnggotaKelas;
 use App\Models\KehadiranCatatan;
 use App\Models\Kelas;
+use App\Models\KelasPilihan;
 use App\Models\MataPelajaran;
 use App\Models\NilaiEkstrakurikuler;
 use App\Models\NilaiKokurikuler;
 use App\Models\NilaiPilihan;
+use App\Models\NilaiSiswa;
+use App\Models\Pembelajaran;
 use App\Models\Pengaturan;
 use App\Models\Prestasi;
 use App\Models\WaliKelas;
@@ -17,7 +20,6 @@ use App\Services\NilaiGabunganService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Str;
-use Maatwebsite\Excel\Excel as ExcelFormat;
 use Maatwebsite\Excel\Facades\Excel;
 
 class LegerController extends Controller
@@ -98,7 +100,7 @@ class LegerController extends Controller
     private function resolveWaliKelasOrAdmin()
     {
         $user = Auth::user();
-        if ($user && $user->isGuru()) {
+        if ($user && $user->isGuru() && !(method_exists($user, 'punyaAksesModul') && $user->punyaAksesModul('leger_peringkat'))) {
             $wali = $user->waliKelasAktif();
             if (!$wali) {
                 abort(403, 'Akses ditolak. Anda tidak terdaftar sebagai Wali Kelas aktif.');
@@ -119,12 +121,20 @@ class LegerController extends Controller
             ->where('kelas_id', $kelasId)
             ->first();
 
-        // 2. Daftar Siswa di Kelas
+        // 2. Daftar Siswa di Kelas (kecuali yang berstatus keluar)
         $anggotaList = AnggotaKelas::with('siswa')
             ->where('kelas_id', $kelasId)
             ->where('pengaturan_id', $pengaturanId)
             ->get()
-            ->filter(fn($ak) => $ak->siswa !== null)
+            ->filter(function ($ak) {
+                if ($ak->siswa === null) {
+                    return false;
+                }
+                $statusRombel = strtolower(trim((string) ($ak->status_akhir ?? '')));
+                $statusSiswa  = strtolower(trim((string) ($ak->siswa->status_siswa ?? '')));
+
+                return $statusRombel !== 'keluar' && $statusSiswa !== 'keluar';
+            })
             ->sortBy(fn($ak) => $ak->siswa->nama_lengkap)
             ->values();
 
@@ -327,11 +337,162 @@ class LegerController extends Controller
             usort($barisSiswa, fn($a, $b) => $a['peringkat'] <=> $b['peringkat']);
         }
 
+        // 10. Monitoring Validasi Guru Pengampu (Individu & Tim Teaching + Mapel Pilihan Lintas Kelas)
+        $monitoringValidasi = self::susunMonitoringValidasi($pengaturanId, $kelasId, $siswaIds, $urutanKelompok);
+
         return [
-            'wali_kelas'         => $waliKelas,
-            'daftar_mapel'       => $daftarMapel,
-            'mapel_per_kelompok' => $mapelPerKelompok,
-            'baris_siswa'        => $barisSiswa,
+            'wali_kelas'          => $waliKelas,
+            'daftar_mapel'        => $daftarMapel,
+            'mapel_per_kelompok'  => $mapelPerKelompok,
+            'baris_siswa'         => $barisSiswa,
+            'monitoring_validasi' => $monitoringValidasi,
+        ];
+    }
+
+    private static function susunMonitoringValidasi(
+        int $pengaturanId,
+        int $kelasId,
+        array $siswaIds,
+        callable $urutanKelompok
+    ): array {
+        $formatNamaGuru = function ($guru): string {
+            if (!$guru) {
+                return 'Belum ditentukan';
+            }
+            $depan    = trim((string) ($guru->gelar_depan ?? ''));
+            $inti     = trim((string) ($guru->nama_lengkap ?? $guru->nama_guru ?? '-'));
+            $belakang = trim((string) ($guru->gelar_belakang ?? ''));
+
+            return trim(($depan ? $depan . ' ' : '') . $inti . ($belakang ? ', ' . $belakang : ''));
+        };
+
+        // A. Pembelajaran Reguler / Klasikal pada Kelas Ini
+        $pembelajarans = Pembelajaran::with(['mataPelajaran', 'guru'])
+            ->where('pengaturan_id', $pengaturanId)
+            ->where('kelas_id', $kelasId)
+            ->get();
+
+        $allPbIds = $pembelajarans->pluck('id')->toArray();
+
+        $validatedPbIds = !empty($allPbIds)
+            ? NilaiSiswa::where('pengaturan_id', $pengaturanId)
+            ->whereIn('pembelajaran_id', $allPbIds)
+            ->where('is_validated', true)
+            ->distinct()
+            ->pluck('pembelajaran_id')
+            ->toArray()
+            : [];
+
+        $adaNilaiPbIds = !empty($allPbIds)
+            ? NilaiSiswa::where('pengaturan_id', $pengaturanId)
+            ->whereIn('pembelajaran_id', $allPbIds)
+            ->whereNotNull('nilai_akhir')
+            ->distinct()
+            ->pluck('pembelajaran_id')
+            ->toArray()
+            : [];
+
+        $semuaItem = collect();
+
+        foreach ($pembelajarans->groupBy('mata_pelajaran_id') as $mpId => $pbGroup) {
+            if (!$mpId) {
+                continue;
+            }
+            $mp = $pbGroup->first()->mataPelajaran;
+            if (!$mp) {
+                continue;
+            }
+
+            $jumlahGuru = $pbGroup->count();
+            $isTim      = $jumlahGuru > 1;
+
+            $daftarGuru = $pbGroup->map(function ($pb) use ($formatNamaGuru, $validatedPbIds, $adaNilaiPbIds) {
+                $sudahVal = in_array($pb->id, $validatedPbIds, true);
+                $adaDraft = in_array($pb->id, $adaNilaiPbIds, true);
+
+                return [
+                    'nama_guru'      => $formatNamaGuru($pb->guru),
+                    'sudah_validasi' => $sudahVal,
+                    'status_label'   => $sudahVal
+                        ? 'Sudah Validasi'
+                        : ($adaDraft ? 'Draft (Belum Validasi)' : 'Belum Input Nilai'),
+                ];
+            })->values()->toArray();
+
+            $jumlahSudah = collect($daftarGuru)->where('sudah_validasi', true)->count();
+            $semuaSudah  = ($jumlahGuru > 0 && $jumlahSudah === $jumlahGuru);
+
+            $semuaItem->push([
+                'kode_mapel'      => $mp->kode_mapel ?? '-',
+                'nama_mapel'      => $mp->nama_mapel,
+                'kelompok'        => $mp->kelompok ?: 'Umum',
+                'urutan_kelompok' => $urutanKelompok($mp->kelompok),
+                'is_tim'          => $isTim,
+                'tipe_pengampu'   => $isTim ? "Tim ({$jumlahGuru} Guru)" : 'Individu',
+                'jumlah_guru'     => $jumlahGuru,
+                'jumlah_sudah'    => $jumlahSudah,
+                'semua_sudah'     => $semuaSudah,
+                'daftar_guru'     => $daftarGuru,
+            ]);
+        }
+
+        // B. Kelas Mapel Pilihan Lintas Rombel (Tingkat XI / XII yang diikuti siswa kelas ini)
+        if (!empty($siswaIds)) {
+            $kelasPilihanList = KelasPilihan::with(['mataPelajaran', 'guru'])
+                ->where('pengaturan_id', $pengaturanId)
+                ->whereHas('anggotas', fn($q) => $q->whereIn('siswa_id', $siswaIds))
+                ->get();
+
+            foreach ($kelasPilihanList as $kp) {
+                $sudahVal = NilaiPilihan::where('kelas_pilihan_id', $kp->id)
+                    ->whereIn('siswa_id', $siswaIds)
+                    ->where('is_validated', true)
+                    ->exists();
+
+                $adaDraft = !$sudahVal && NilaiPilihan::where('kelas_pilihan_id', $kp->id)
+                    ->whereIn('siswa_id', $siswaIds)
+                    ->whereNotNull('nilai_akhir')
+                    ->exists();
+
+                $namaMapelPilihan = $kp->nama_mapel_pilihan
+                    ?: ($kp->mataPelajaran?->nama_mapel ?? 'Mata Pelajaran Pilihan');
+
+                $semuaItem->push([
+                    'kode_mapel'      => $kp->mataPelajaran?->kode_mapel ?? 'PIL',
+                    'nama_mapel'      => $namaMapelPilihan . ' — ' . $kp->nama_kelas_pilihan,
+                    'kelompok'        => 'Pilihan',
+                    'urutan_kelompok' => $urutanKelompok('Pilihan'),
+                    'is_tim'          => false,
+                    'tipe_pengampu'   => 'Individu (Lintas Kelas)',
+                    'jumlah_guru'     => 1,
+                    'jumlah_sudah'    => $sudahVal ? 1 : 0,
+                    'semua_sudah'     => $sudahVal,
+                    'daftar_guru'     => [
+                        [
+                            'nama_guru'      => $formatNamaGuru($kp->guru),
+                            'sudah_validasi' => $sudahVal,
+                            'status_label'   => $sudahVal
+                                ? 'Sudah Validasi'
+                                : ($adaDraft ? 'Draft (Belum Validasi)' : 'Belum Input Nilai'),
+                        ],
+                    ],
+                ]);
+            }
+        }
+
+        $semuaItem = $semuaItem
+            ->sortBy(fn($item) => sprintf('%02d-%s-%s', $item['urutan_kelompok'], $item['kode_mapel'], $item['nama_mapel']))
+            ->values();
+
+        $belumValidasi = $semuaItem->where('semua_sudah', false)->values();
+        $sudahValidasi = $semuaItem->where('semua_sudah', true)->values();
+
+        return [
+            'total_mapel'     => $semuaItem->count(),
+            'total_belum'     => $belumValidasi->count(),
+            'total_sudah'     => $sudahValidasi->count(),
+            'belum_validasi'  => $belumValidasi,
+            'sudah_validasi'  => $sudahValidasi,
         ];
     }
 }
